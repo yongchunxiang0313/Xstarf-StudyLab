@@ -1,0 +1,154 @@
+import { useState, type ReactNode } from "react";
+import { Link, useRouterState } from "@tanstack/react-router";
+import {
+  LayoutDashboard,
+  BookOpen,
+  Files,
+  Layers,
+  Brain,
+  ClipboardCheck,
+  ChartNoAxesCombined,
+  Settings,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Menu,
+  X,
+  ArrowUpRight,
+  ShieldCheck,
+  GraduationCap,
+  ChevronRight,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useLab } from "./store";
+const items = [
+  { name: "Overview", path: "/", icon: LayoutDashboard },
+  { name: "My Courses", path: "/courses", icon: BookOpen },
+  { name: "Course Materials", path: "/materials", icon: Files },
+  { name: "Flashcards", path: "/flashcards", icon: Layers },
+  { name: "Study Mode", path: "/study", icon: Brain },
+  { name: "Quiz Mode", path: "/quiz", icon: ClipboardCheck },
+  { name: "Analytics", path: "/analytics", icon: ChartNoAxesCombined },
+  { name: "Settings", path: "/settings", icon: Settings },
+] as const;
+export function LabShell({ children }: { children: ReactNode }) {
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobile, setMobile] = useState(false);
+  const path = useRouterState({ select: (state) => state.location.pathname });
+  const current = items.find((i) => i.path === path)?.name ?? "Workspace";
+  const { data, saved, ready } = useLab();
+  return (
+    <div className={`app-shell ${collapsed ? "sidebar-collapsed" : ""}`}>
+      {mobile && <div className="mobile-scrim" onClick={() => setMobile(false)} />}
+      <aside className={`app-sidebar ${mobile ? "sidebar-mobile-open" : ""}`}>
+        <Link to="/" className="brand" onClick={() => setMobile(false)}>
+          <span className="brand-symbol">
+            <GraduationCap size={25} />
+          </span>
+          <span className="brand-type">
+            Xstarf
+            <span>
+              StudyLab<span className="brand-dot">.</span>
+            </span>
+          </span>
+        </Link>
+        <Button
+          variant="nav"
+          size="icon"
+          className="mobile-sidebar-close"
+          aria-label="Close navigation"
+          onClick={() => setMobile(false)}
+        >
+          <X />
+        </Button>
+        <div className="sidebar-label">WORKSPACE</div>
+        <nav className="sidebar-nav">
+          {items.map((item, index) => (
+            <div key={item.path} className={index === 7 ? "settings-nav" : ""}>
+              <Button
+                variant={path === item.path ? "navActive" : "nav"}
+                asChild
+                title={collapsed ? item.name : undefined}
+              >
+                <Link to={item.path} onClick={() => setMobile(false)}>
+                  <item.icon size={19} />
+                  <span>{item.name}</span>
+                  {item.path === "/flashcards" && data.cards.length > 0 && (
+                    <small>{data.cards.length}</small>
+                  )}
+                </Link>
+              </Button>
+            </div>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="local-note">
+            <span className="local-note-icon">
+              <ShieldCheck size={20} />
+            </span>
+            <h3>Your workspace. Your data.</h3>
+            <p>
+              Saved on this browser.
+              <br />
+              Always in your control.
+            </p>
+            <Link to="/settings">
+              Manage your data <ArrowUpRight size={14} />
+            </Link>
+          </div>
+          <Button
+            variant="nav"
+            className="collapse-button"
+            onClick={() => setCollapsed((v) => !v)}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+            <span>Collapse sidebar</span>
+          </Button>
+          <div className="sidebar-footer">
+            <span className="avatar">XS</span>
+            <div>
+              <strong>Personal workspace</strong>
+              <small>Local · No account needed</small>
+            </div>
+            <span className="status-dot" />
+          </div>
+        </div>
+      </aside>
+      <div className="workspace">
+        <header className="topbar">
+          <div className="breadcrumb">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="mobile-menu"
+              aria-label="Open navigation"
+              onClick={() => setMobile(true)}
+            >
+              <Menu />
+            </Button>
+            <span>Workspace</span>
+            <ChevronRight size={14} />
+            <strong>{current}</strong>
+          </div>
+          <div className="topbar-right">
+            <span className={`save-indicator ${saved ? "" : "save-error"}`}>
+              <span className="status-dot" />
+              {ready
+                ? saved
+                  ? "All changes saved locally"
+                  : "Export to keep your data"
+                : "Loading workspace"}
+            </span>
+            <span className="topbar-divider" />
+            <span className="avatar avatar-light">XS</span>
+          </div>
+        </header>
+        <main className="main-content">{children}</main>
+        <footer className="workspace-footer">
+          <span>Xstarf StudyLab</span>
+          <span>Built for learning. Kept private.</span>
+        </footer>
+      </div>
+    </div>
+  );
+}
