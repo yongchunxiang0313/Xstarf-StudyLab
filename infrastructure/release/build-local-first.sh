@@ -31,11 +31,12 @@ docker buildx build --load \
   -f "$WORK/src/infrastructure/deployment/web/Dockerfile.local-first" \
   "${cache_args[@]}" \
   --build-arg "VERSION=$VERSION" --build-arg "REVISION=$COMMIT" \
+  --build-arg "CREATED=$(date -u -d "@$EPOCH" +%Y-%m-%dT%H:%M:%SZ)" \
   -t "$IMAGE" "$WORK/src"
 
 mkdir -p "$WORK/bundle/$NAME/nginx" "$OUT"
 docker create --name "studylab-release-$$" "$IMAGE" >/dev/null
-docker cp "studylab-release-$$:/usr/share/nginx/html" "$WORK/bundle/$NAME/html"
+docker cp "studylab-release-$$:/usr/share/studylab/html" "$WORK/bundle/$NAME/html"
 docker cp "studylab-release-$$:/etc/nginx/studylab/security-headers.inc" "$WORK/bundle/$NAME/nginx/"
 cp "$WORK/src/infrastructure/deployment/web/nginx/local-first.conf" "$WORK/bundle/$NAME/nginx/studylab.conf"
 cp "$WORK/src/docs/deployment/local-first-handover.md" "$WORK/bundle/$NAME/DEPLOYMENT.md"
