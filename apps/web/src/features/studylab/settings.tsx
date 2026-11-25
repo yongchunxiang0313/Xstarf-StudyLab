@@ -3,39 +3,65 @@ import {
   Download,
   FileUp,
   HardDrive,
-  RotateCcw,
   Trash2,
   ShieldCheck,
   BookOpen,
-  Check,
+  LogOut,
+  KeyRound,
+  Merge,
+  Replace,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useLab } from "./store";
-import {
-  BACKUP_KEY,
-  parseBackup,
-  downloadData,
-  removeCourse,
-  emptyData,
-  demoData,
-  type LabData,
-} from "./model";
-import { PageHeading, Confirm } from "./shared";
+import { api, type ImportResult } from "./api";
+import { BACKUP_KEY, STORAGE_KEY, parseBackup, type LabData } from "./model";
+import { PageHeading, Confirm, Modal, Field } from "./shared";
+
 type Confirmation = { title: string; description: string; label: string; run: () => void };
-export function SettingsPage() {
-  const { data, setData, saved } = useLab();
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [backup, setBackup] = useState<LabData | null>(null);
-  const [confirm, setConfirm] = useState<Confirmation | null>(null);
-  useEffect(() => {
+type BrowserCopy = { key: string; label: string; data: LabData };
+
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+function summary(d: LabData) {
+  return `${count(d.courses.length, "course")}, ${count(d.materials.length, "material")}, ${count(d.cards.length, "flashcard")}, ${count(d.reviews.length, "review")}, and ${count(d.quizzes.length, "quiz", "quizzes")}`;
+}
+function describe(result: ImportResult) {
+  const c = result.created;
+  const skipped = Object.values(result.skipped).reduce((a, b) => a + b, 0);
+  return `Added ${count(c.courses, "course")}, ${count(c.materials, "material")}, ${count(c.cards, "flashcard")}, ${count(c.reviews, "review")}, ${count(c.quizzes, "quiz", "quizzes")}${skipped ? `; ${count(skipped, "record was", "records were")} already in your account` : ""}.`;
+}
+
+/** Reads StudyLab data saved by the browser edition on this site. Never modifies it. */
+function readBrowserCopies(): { copies: BrowserCopy[]; unreadable: boolean } {
+  const copies: BrowserCopy[] = [];
+  let unreadable = false;
+  for (const [key, label] of [
+    [STORAGE_KEY, "Browser workspace"],
+    [BACKUP_KEY, "Browser snapshot"],
+  ] as const) {
     try {
-      const raw = localStorage.getItem(BACKUP_KEY);
-      if (raw) setBackup(parseBackup(raw));
+      const raw = localStorage.getItem(key);
+      if (raw) copies.push({ key, label, data: parseBackup(raw) });
     } catch {
-      toast.error("The local backup could not be read. Import a downloaded backup instead.");
+      unreadable = true;
     }
-  }, []);
+  }
+  return { copies, unreadable };
+}
+
+export function SettingsPage() {
+  const { data, actions, user, signOut } = useLab();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [incoming, setIncoming] = useState<LabData | null>(null);
+  const [browser, setBrowser] = useState<{ copies: BrowserCopy[]; unreadable: boolean }>({
+    copies: [],
+    unreadable: false,
+  });
+  const [confirm, setConfirm] = useState<Confirmation | null>(null);
+  const [password, setPassword] = useState<{ current: string; next: string } | null>(null);
+  useEffect(() => setBrowser(readBrowserCopies()), []);
+
   async function importFile(file: File | undefined) {
     if (!file) return;
     if (file.size > 20 * 1024 * 1024) {
@@ -43,16 +69,7 @@ export function SettingsPage() {
       return;
     }
     try {
-      const incoming = parseBackup(await file.text());
-      setConfirm({
-        title: "Restore learning data?",
-        description: `This backup contains ${incoming.courses.length} courses, ${incoming.cards.length} flashcards, ${incoming.reviews.length} reviews, and ${incoming.quizzes.length} quizzes. It will replace the current workspace. Export your current data first if you need it.`,
-        label: "Restore data",
-        run: () => {
-          setData(incoming);
-          toast.success("Learning data restored");
-        },
-      });
+      setIncoming(parseBackup(await file.text()));
     } catch {
       toast.error(
         "Invalid or incompatible backup. Choose a StudyLab version 1 JSON export. Your current data is unchanged.",
@@ -68,33 +85,44 @@ export function SettingsPage() {
       <div className="settings-info">
         <ShieldCheck size={23} />
         <div>
-          <strong>Private by default. No account required.</strong>
+          <strong>Stored in your StudyLab account.</strong>
           <p>
-            Your learning data is stored in this browser only. It does not sync across devices.
-            Clearing browser data or using private browsing can remove it, so keep a downloaded
-            backup.{" "}
-            {saved
-              ? "Your current changes are saved."
-              : "Browser saving is unavailable; export now to protect your data."}
+            Signed in as {user.email}. Your courses, uploaded files, flashcards, and study history
+            are stored on this StudyLab server and are visible only to your account. Download an
+            export to keep your own copy.
           </p>
         </div>
       </div>
       <section className="settings-section">
         <div>
+          <h2>Account</h2>
+          <p>Signed in as {user.email}.</p>
+        </div>
+        <div className="settings-actions">
+          <Button variant="outline" onClick={() => setPassword({ current: "", next: "" })}>
+            <KeyRound />
+            Change password
+          </Button>
+          <Button variant="outline" onClick={() => void signOut()}>
+            <LogOut />
+            Sign out
+          </Button>
+        </div>
+      </section>
+      <section className="settings-section">
+        <div>
           <h2>Export your learning data</h2>
           <p>
             Download all courses, materials, flashcards, reviews, and quiz results as a JSON file.
+            Text extracted from uploaded documents is included; the original files are not.
           </p>
         </div>
         <div className="settings-actions">
-          <Button
-            onClick={() => {
-              downloadData(data);
-              toast.success("Export downloaded");
-            }}
-          >
-            <Download />
-            Export JSON
+          <Button asChild>
+            <a href={api.exportUrl} download>
+              <Download />
+              Export JSON
+            </a>
           </Button>
         </div>
       </section>
@@ -102,8 +130,9 @@ export function SettingsPage() {
         <div>
           <h2>Import & restore</h2>
           <p>
-            Restore a StudyLab JSON export. You’ll review a summary before any existing data is
-            replaced.
+            Bring in a StudyLab JSON export, including one downloaded from the browser edition.
+            You’ll review a summary and choose whether to add it to your account or replace your
+            current workspace.
           </p>
         </div>
         <input
@@ -125,53 +154,40 @@ export function SettingsPage() {
       </section>
       <section className="settings-section">
         <div>
-          <h2>Local backup</h2>
+          <h2>Data saved in this browser</h2>
           <p>
-            Keep an extra snapshot in this browser. A downloaded export is still the safest option
-            if your browser data is cleared.
+            Earlier versions of StudyLab kept data only in the browser. You can copy that data into
+            your account. The browser copy is left unchanged, and importing the same data twice does
+            not create duplicates.
           </p>
           <p>
-            {backup
-              ? `Snapshot: ${backup.courses.length} courses · ${backup.cards.length} cards · ${backup.reviews.length} reviews`
-              : "No local snapshot saved yet."}
+            {browser.copies.length
+              ? browser.copies.map((c) => `${c.label}: ${summary(c.data)}.`).join(" ")
+              : "No StudyLab browser data was found for this site."}
+            {browser.unreadable ? " Some saved browser data could not be read." : ""}
           </p>
         </div>
         <div className="settings-actions">
-          <Button
-            variant="outline"
-            onClick={() => {
-              try {
-                localStorage.setItem(BACKUP_KEY, JSON.stringify(data));
-                setBackup(data);
-                toast.success("Local backup saved");
-              } catch {
-                toast.error("Could not save a local backup. Download a JSON export instead.");
+          {browser.copies.map((copy) => (
+            <Button
+              key={copy.key}
+              variant="outline"
+              onClick={() =>
+                setConfirm({
+                  title: `Import ${copy.label.toLowerCase()}?`,
+                  description: `${summary(copy.data)} will be added to your account. Your current courses stay, and the data in this browser is not changed.`,
+                  label: "Import into account",
+                  run: async () => {
+                    const result = await actions.importData(copy.data, "browser_storage");
+                    if (result) toast.success(describe(result));
+                  },
+                })
               }
-            }}
-          >
-            <HardDrive />
-            Save backup
-          </Button>
-          <Button
-            variant="outline"
-            disabled={!backup}
-            onClick={() => {
-              if (!backup) return;
-              setConfirm({
-                title: "Restore the local backup?",
-                description:
-                  "This will replace your current workspace with the saved browser snapshot. Export your current data first if you need it.",
-                label: "Restore backup",
-                run: () => {
-                  setData(backup);
-                  toast.success("Local backup restored");
-                },
-              });
-            }}
-          >
-            <RotateCcw />
-            Restore
-          </Button>
+            >
+              <HardDrive />
+              Import {copy.label.toLowerCase()}
+            </Button>
+          ))}
         </div>
       </section>
       <section className="settings-section">
@@ -192,13 +208,8 @@ export function SettingsPage() {
                   description:
                     "Demonstration courses and all their associated materials, cards, reviews, and quiz results will be removed. Your personal courses will remain.",
                   label: "Remove demo",
-                  run: () => {
-                    setData((d) =>
-                      d.courses
-                        .filter((c) => c.demo)
-                        .reduce((acc, c) => removeCourse(acc, c.id), d),
-                    );
-                    toast.success("Demonstration data removed");
+                  run: async () => {
+                    if (await actions.removeDemo()) toast.success("Demonstration data removed");
                   },
                 })
               }
@@ -209,14 +220,9 @@ export function SettingsPage() {
           ) : (
             <Button
               variant="outline"
-              onClick={() => {
-                const demo = demoData();
-                setData((d) => ({
-                  ...d,
-                  courses: [...d.courses, ...demo.courses],
-                  cards: [...d.cards, ...demo.cards],
-                }));
-                toast.success("Illustrative demonstration course added");
+              onClick={async () => {
+                if (await actions.addDemo())
+                  toast.success("Illustrative demonstration course added");
               }}
             >
               <BookOpen />
@@ -229,8 +235,8 @@ export function SettingsPage() {
         <div>
           <h2 className="danger-heading">Reset workspace</h2>
           <p>
-            Permanently remove all current learning data and start with an empty workspace. Your
-            separate local snapshot is kept.
+            Permanently remove all courses, materials, uploaded files, flashcards, and history from
+            your account. Your account itself remains.
           </p>
         </div>
         <div className="settings-actions">
@@ -240,11 +246,10 @@ export function SettingsPage() {
               setConfirm({
                 title: "Reset your entire workspace?",
                 description:
-                  "All current courses, materials, flashcards, review history, and quiz attempts will be removed. Download an export before continuing. This cannot be undone without a backup.",
+                  "All current courses, materials, uploaded files, flashcards, review history, and quiz attempts will be removed from the server. Download an export before continuing. This cannot be undone without a backup.",
                 label: "Reset workspace",
-                run: () => {
-                  setData(emptyData());
-                  toast.success("Workspace reset");
+                run: async () => {
+                  if (await actions.resetWorkspace()) toast.success("Workspace reset");
                 },
               })
             }
@@ -254,6 +259,92 @@ export function SettingsPage() {
           </Button>
         </div>
       </section>
+      {incoming && (
+        <Modal
+          title="Import learning data"
+          description={`This backup contains ${summary(incoming)}.`}
+          open
+          onClose={() => setIncoming(null)}
+        >
+          <p className="page-description">
+            <strong>Add to my account</strong> keeps your current workspace and skips records that
+            were already imported. <strong>Replace workspace</strong> removes your current courses,
+            materials, uploaded files, and history first.
+          </p>
+          <div className="form-actions">
+            <Button variant="outline" onClick={() => setIncoming(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={async () => {
+                const data = incoming;
+                setIncoming(null);
+                const result = await actions.restore(data);
+                if (result) toast.success("Learning data restored");
+              }}
+            >
+              <Replace />
+              Replace workspace
+            </Button>
+            <Button
+              onClick={async () => {
+                const data = incoming;
+                setIncoming(null);
+                const result = await actions.importData(data, "backup_file");
+                if (result) toast.success(describe(result));
+              }}
+            >
+              <Merge />
+              Add to my account
+            </Button>
+          </div>
+        </Modal>
+      )}
+      {password && (
+        <Modal
+          title="Change password"
+          description="Other signed-in devices will be signed out."
+          open
+          onClose={() => setPassword(null)}
+        >
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (await actions.changePassword(password.current, password.next)) {
+                toast.success("Password changed");
+                setPassword(null);
+              }
+            }}
+          >
+            <Field label="Current password">
+              <input
+                type="password"
+                required
+                autoComplete="current-password"
+                value={password.current}
+                onChange={(e) => setPassword({ ...password, current: e.target.value })}
+              />
+            </Field>
+            <Field label="New password" hint="At least 10 characters.">
+              <input
+                type="password"
+                required
+                minLength={10}
+                autoComplete="new-password"
+                value={password.next}
+                onChange={(e) => setPassword({ ...password, next: e.target.value })}
+              />
+            </Field>
+            <div className="form-actions">
+              <Button type="button" variant="outline" onClick={() => setPassword(null)}>
+                Cancel
+              </Button>
+              <Button type="submit">Change password</Button>
+            </div>
+          </form>
+        </Modal>
+      )}
       {confirm && (
         <Confirm
           title={confirm.title}

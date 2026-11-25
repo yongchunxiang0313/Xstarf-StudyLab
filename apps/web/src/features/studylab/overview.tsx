@@ -284,8 +284,8 @@ export function OverviewPage() {
             <div>
               <strong>A private place to make knowledge stick.</strong>
               <p>
-                Your notes, decks, and progress stay in this browser. Export a backup whenever you
-                need one.
+                Your notes, decks, and progress are visible only to your account. Export a backup
+                whenever you need one.
               </p>
             </div>
           </div>

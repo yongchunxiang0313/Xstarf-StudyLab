@@ -3,21 +3,13 @@ import { Link } from "@tanstack/react-router";
 import { ClipboardCheck, ArrowRight, ArrowLeft, Trophy, RotateCcw, Brain } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLab } from "./store";
-import {
-  uid,
-  quizChoices,
-  shuffle,
-  answerMatches,
-  recordReview,
-  percent,
-  type Flashcard,
-  type Quiz,
-} from "./model";
+import { quizChoices, shuffle, percent, type Flashcard, type Quiz } from "./model";
 import { PageHeading, Field, CourseSelect, Empty, Badge, ProgressBar } from "./shared";
 
 type Question = { card: Flashcard; options: string[] };
 export function QuizPage() {
-  const { data, setData } = useLab();
+  const { data, actions } = useLab();
+  const [submitting, setSubmitting] = useState(false);
   const [course, setCourse] = useState(data.courses[0]?.id ?? "");
   const [length, setLength] = useState(5);
   const [mode, setMode] = useState("mixed");
@@ -40,25 +32,19 @@ export function QuizPage() {
     setResult(null);
     setMissedOnly(false);
   }
-  function finish() {
-    const attempt: Quiz = {
-      id: uid(),
-      courseId: course,
-      date: new Date().toISOString(),
-      results: questions.map(({ card }) => ({
+  async function finish() {
+    if (submitting) return;
+    setSubmitting(true);
+    const attempt = await actions.submitQuiz(
+      course,
+      questions.map(({ card, options }) => ({
         cardId: card.id,
-        question: card.question,
-        answer: card.answer,
-        source: card.source,
         response: responses[card.id] ?? "",
-        correct: answerMatches(responses[card.id] ?? "", card.answer),
+        format: options.length ? "multiple_choice" : "short_answer",
       })),
-    };
-    setData((d) => {
-      let next = { ...d, quizzes: [...d.quizzes, attempt] };
-      for (const r of attempt.results) next = recordReview(next, r.cardId, r.correct);
-      return next;
-    });
+    );
+    setSubmitting(false);
+    if (!attempt) return;
     setResult(attempt);
     setQuestions([]);
   }
@@ -93,7 +79,7 @@ export function QuizPage() {
               ? "You know your stuff."
               : "A clearer picture of your progress."}
           </h2>
-          <p>{data.courses.find((c) => c.id === result.courseId)?.name} · Results saved locally</p>
+          <p>{data.courses.find((c) => c.id === result.courseId)?.name} · Results saved</p>
           <div className="summary-stats">
             <div>
               <strong>{correct}</strong>
@@ -204,7 +190,7 @@ export function QuizPage() {
               Previous
             </Button>
             {index === questions.length - 1 ? (
-              <Button disabled={!response.trim()} onClick={finish}>
+              <Button disabled={!response.trim() || submitting} onClick={() => void finish()}>
                 <ClipboardCheck />
                 Finish quiz
               </Button>

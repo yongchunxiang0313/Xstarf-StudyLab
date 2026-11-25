@@ -12,12 +12,22 @@ const CourseSchema = z.object({
   description: z.string(),
   demo: z.boolean(),
 });
+const ExtractionStatus = z.enum(["not_applicable", "pending", "processing", "succeeded", "failed"]);
 const MaterialSchema = z.object({
   id: z.string(),
   courseId: z.string(),
   title: z.string(),
   content: z.string(),
   createdAt: z.string(),
+  // Server edition only: uploaded documents and their extraction state.
+  kind: z.enum(["note", "file"]).optional(),
+  fileName: z.string().nullable().optional(),
+  mediaType: z.string().nullable().optional(),
+  sizeBytes: z.number().optional(),
+  status: ExtractionStatus.optional(),
+  statusMessage: z.string().nullable().optional(),
+  extractedChars: z.number().optional(),
+  pageCount: z.number().nullable().optional(),
 });
 const ReviewSchema = z.object({
   id: z.string(),
@@ -35,6 +45,8 @@ const CardSchema = z.object({
   verified: z.boolean(),
   difficulty: z.enum(["Easy", "Medium", "Hard"]),
   createdAt: z.string(),
+  sourceMaterialId: z.string().nullable().optional(),
+  sourceLocator: z.string().optional(),
 });
 const QuizSchema = z.object({
   id: z.string(),
@@ -65,7 +77,11 @@ export type Flashcard = z.infer<typeof CardSchema>;
 export type Review = z.infer<typeof ReviewSchema>;
 export type Quiz = z.infer<typeof QuizSchema>;
 export type LabData = z.infer<typeof DataSchema>;
-export type Candidate = Pick<Flashcard, "question" | "answer" | "topic" | "source">;
+export type Candidate = Pick<Flashcard, "question" | "answer" | "topic" | "source"> & {
+  sourceMaterialId?: string | null;
+  sourceChunkId?: string | null;
+  sourceLocator?: string;
+};
 export const uid = () => crypto.randomUUID();
 export const emptyData = (): LabData => ({
   version: 1,

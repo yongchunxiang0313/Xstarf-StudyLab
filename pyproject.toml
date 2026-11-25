@@ -1,0 +1,15 @@
+[project]
+name = "xstarf-studylab-server"
+version = "0.2.0"
+description = "Xstarf StudyLab server edition: API, services, and worker"
+requires-python = ">=3.12,<3.13"
+# Runtime and test dependencies are pinned with hashes in requirements/*.lock.
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers -p no:cacheprovider"
+filterwarnings = ["error::DeprecationWarning:services.*", "error::DeprecationWarning:api.*"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"

@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1.7
-# Xstarf StudyLab — local-first edition: a static SPA served by unprivileged nginx.
-# Build context: repository root.
+# Xstarf StudyLab web: the SPA served by unprivileged nginx. Build context: repository root.
+# NGINX_CONF selects the server configuration: server.conf proxies /api/ to the API container.
+# (The v0.1 local-first edition is built from its Git tag by infrastructure/release.)
 #
 # Optional named context "toolcache": a HOME directory holding a previously populated npm cache
 # (.npm) and Bun install cache (.bun/install/cache). Both package managers verify integrity
@@ -36,9 +37,10 @@ FROM ${NGINX_IMAGE} AS runtime
 ARG VERSION=0.0.0-dev
 ARG REVISION=unknown
 ARG CREATED=""
+ARG NGINX_CONF=server.conf
 # Base-image labels describe nginx, not this image, so they are overridden.
-LABEL org.opencontainers.image.title="Xstarf StudyLab (local-first web)" \
-      org.opencontainers.image.description="Static StudyLab SPA. Learning data is stored in each visitor's browser." \
+LABEL org.opencontainers.image.title="Xstarf StudyLab (web)" \
+      org.opencontainers.image.description="StudyLab web app; /api/ is served by the StudyLab API container." \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}" \
       org.opencontainers.image.created="${CREATED}" \
@@ -48,7 +50,12 @@ LABEL org.opencontainers.image.title="Xstarf StudyLab (local-first web)" \
       org.opencontainers.image.licenses="" \
       org.opencontainers.image.base.name="${NGINX_IMAGE}" \
       maintainer="Xstarf"
-COPY infrastructure/deployment/web/nginx/local-first.conf /etc/nginx/conf.d/default.conf
+COPY infrastructure/deployment/web/nginx/${NGINX_CONF} /etc/nginx/conf.d/default.conf
+COPY infrastructure/deployment/web/nginx/templates/ /etc/nginx/templates/
+# The default trusts no gateway; Compose sets the real gateway address.
+ENV NGINX_ENVSUBST_OUTPUT_DIR=/tmp \
+    NGINX_ENVSUBST_FILTER=^STUDYLAB_ \
+    STUDYLAB_TRUSTED_PROXY=127.0.0.1/32
 COPY --from=build /tmp/security-headers.inc /etc/nginx/studylab/security-headers.inc
 COPY --from=build /src/dist/client/ /usr/share/studylab/html/
 USER 101

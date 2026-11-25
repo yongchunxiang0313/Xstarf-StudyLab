@@ -4,7 +4,7 @@ import { BookOpen, Layers, Pencil, Trash2, ArrowRight, Plus, Info, FolderOpen } 
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { useLab } from "./store";
-import { uid, removeCourse, isMastered, percent, type Course } from "./model";
+import { isMastered, percent, type Course } from "./model";
 import {
   Modal,
   Field,
@@ -25,7 +25,7 @@ export function CourseEditor({
   open: boolean;
   onClose: () => void;
 }) {
-  const { setData } = useLab();
+  const { actions } = useLab();
   const [name, setName] = useState(course?.name ?? "");
   const [code, setCode] = useState(course?.code ?? "");
   const [semester, setSemester] = useState(course?.semester ?? "");
@@ -38,23 +38,16 @@ export function CourseEditor({
       onClose={onClose}
     >
       <form
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
           if (!name.trim()) return;
-          const next: Course = {
-            id: course?.id ?? uid(),
+          const input = {
             name: name.trim(),
             code: code.trim(),
             semester: semester.trim(),
             description: description.trim(),
-            demo: course?.demo ?? false,
           };
-          setData((d) => ({
-            ...d,
-            courses: course
-              ? d.courses.map((c) => (c.id === course.id ? next : c))
-              : [...d.courses, next],
-          }));
+          if (!(await actions.saveCourse(input, course?.id))) return;
           toast.success(course ? "Course updated" : "Course created");
           onClose();
         }}
@@ -106,7 +99,7 @@ export function CourseEditor({
   );
 }
 export function CourseCard({ course, compact = false }: { course: Course; compact?: boolean }) {
-  const { data, setData } = useLab();
+  const { data, actions } = useLab();
   const [edit, setEdit] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const cards = data.cards.filter((c) => c.courseId === course.id);
@@ -186,9 +179,8 @@ export function CourseCard({ course, compact = false }: { course: Course; compac
         description="The course, its materials, flashcards, reviews, and quiz attempts will be permanently removed. Export a backup first if you need them."
         open={deleting}
         onClose={() => setDeleting(false)}
-        onConfirm={() => {
-          setData((d) => removeCourse(d, course.id));
-          toast.success("Course deleted");
+        onConfirm={async () => {
+          if (await actions.deleteCourse(course.id)) toast.success("Course deleted");
         }}
       />
     </>

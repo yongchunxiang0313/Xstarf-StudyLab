@@ -1,47 +1,109 @@
-import { act, render, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { act, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { LabProvider, useLab } from "./store";
-import { STORAGE_KEY, UNREADABLE_KEY, uid } from "./model";
+import { STORAGE_KEY, demoData, emptyData } from "./model";
 
-let api: ReturnType<typeof useLab> | null = null;
+let lab: ReturnType<typeof useLab> | null = null;
 function Probe() {
-  api = useLab();
-  return null;
+  lab = useLab();
+  return <p>workspace ready</p>;
 }
+function renderLab() {
+  return render(
+    <LabProvider>
+      <Probe />
+    </LabProvider>,
+  );
+}
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+const session = { user: { email: "a@example.com", displayName: "A" }, csrfToken: "csrf-1" };
 
-describe("LabProvider persistence", () => {
+describe("LabProvider (server edition)", () => {
   afterEach(() => {
+    vi.unstubAllGlobals();
     localStorage.clear();
-    api = null;
+    lab = null;
   });
 
-  it("keeps unreadable saved data recoverable after the user edits the workspace", async () => {
-    localStorage.setItem(STORAGE_KEY, '{"version":1,"courses":"corrupt"}');
-    render(
-      <LabProvider>
-        <Probe />
-      </LabProvider>,
+  it("asks the user to sign in and never falls back to browser data", async () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(demoData()));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        url.endsWith("/auth/config")
+          ? json(200, { registrationOpen: false })
+          : json(401, { error: { code: "unauthorized", message: "Sign in to continue." } }),
+      ),
     );
-    await waitFor(() => expect(api?.ready).toBe(true));
-    expect(api?.saved).toBe(false);
-    act(() => {
-      api?.setData((d) => ({
-        ...d,
-        courses: [{ id: uid(), name: "New", code: "", semester: "", description: "", demo: false }],
-      }));
+    renderLab();
+    expect(await screen.findByText("Welcome back.")).toBeTruthy();
+    expect(screen.queryByText("workspace ready")).toBeNull();
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(JSON.stringify(demoData()));
+  });
+
+  it("shows an explicit error when the server is unreachable", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("Failed to fetch");
+      }),
+    );
+    renderLab();
+    expect(await screen.findByText("StudyLab is unavailable.")).toBeTruthy();
+    expect(screen.queryByText("workspace ready")).toBeNull();
+  });
+
+  it("loads the account workspace and sends the CSRF token with changes", async () => {
+    const workspace = { ...emptyData() };
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/auth/me")) return json(200, session);
+      if (url.endsWith("/workspace")) return json(200, workspace);
+      if (url.endsWith("/courses") && init?.method === "POST")
+        return json(201, {
+          id: "c1",
+          name: "Algorithms",
+          code: "",
+          semester: "",
+          description: "",
+          demo: false,
+        });
+      return json(404, { error: { code: "not_found", message: "Not found" } });
     });
-    await waitFor(() => expect(api?.saved).toBe(true));
-    expect(localStorage.getItem(UNREADABLE_KEY)).toBe('{"version":1,"courses":"corrupt"}');
+    vi.stubGlobal("fetch", fetchMock);
+    renderLab();
+    await waitFor(() => expect(lab?.ready).toBe(true));
+    expect(lab?.user.email).toBe("a@example.com");
+    await act(async () => {
+      await lab?.actions.saveCourse({
+        name: "Algorithms",
+        code: "",
+        semester: "",
+        description: "",
+      });
+    });
+    expect(lab?.data.courses.map((c) => c.name)).toEqual(["Algorithms"]);
+    const [, init] = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/courses"))!;
+    expect((init?.headers as Record<string, string>)["X-CSRF-Token"]).toBe("csrf-1");
+    expect(init?.credentials).toBe("same-origin");
   });
 
-  it("seeds the illustrative demonstration course for a new browser", async () => {
-    render(
-      <LabProvider>
-        <Probe />
-      </LabProvider>,
+  it("keeps local state unchanged when the server rejects a change", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.endsWith("/auth/me")) return json(200, session);
+        if (url.endsWith("/workspace")) return json(200, emptyData());
+        if (init?.method === "POST") return new Response("Bad gateway", { status: 502 });
+        return json(404, {});
+      }),
     );
-    await waitFor(() => expect(localStorage.getItem(STORAGE_KEY)).not.toBeNull());
-    expect(api?.data.courses[0]?.demo).toBe(true);
-    expect(localStorage.getItem(UNREADABLE_KEY)).toBeNull();
+    renderLab();
+    await waitFor(() => expect(lab?.ready).toBe(true));
+    await act(async () => {
+      await lab?.actions.saveCourse({ name: "X", code: "", semester: "", description: "" });
+    });
+    expect(lab?.data.courses).toEqual([]);
+    expect(lab?.saved).toBe(false);
   });
 });

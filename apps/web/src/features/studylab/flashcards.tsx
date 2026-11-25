@@ -4,7 +4,7 @@ import { Plus, Search, Pencil, Trash2, Check, History, Layers, Brain, FileUp } f
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useLab } from "./store";
-import { uid, isMastered, type Flashcard } from "./model";
+import { isMastered, type Flashcard } from "./model";
 import {
   Modal,
   Field,
@@ -17,7 +17,7 @@ import {
   PageHeading,
 } from "./shared";
 export function CardEditor({ card, onClose }: { card?: Flashcard; onClose: () => void }) {
-  const { data, setData } = useLab();
+  const { data, actions } = useLab();
   const [courseId, setCourseId] = useState(
     card?.courseId ?? data.courses.find((c) => !c.demo)?.id ?? data.courses[0]?.id ?? "",
   );
@@ -37,24 +37,18 @@ export function CardEditor({ card, onClose }: { card?: Flashcard; onClose: () =>
       wide
     >
       <form
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
           if (!courseId || !question.trim() || !answer.trim()) return;
-          const next: Flashcard = {
-            id: card?.id ?? uid(),
+          const input = {
             courseId,
             question: question.trim(),
             answer: answer.trim(),
             topic: topic.trim() || "General",
             source: source.trim(),
             difficulty,
-            verified: false,
-            createdAt: card?.createdAt ?? new Date().toISOString(),
           };
-          setData((d) => ({
-            ...d,
-            cards: card ? d.cards.map((c) => (c.id === card.id ? next : c)) : [...d.cards, next],
-          }));
+          if (!(await actions.saveCard(input, card?.id))) return;
           toast.success(card ? "Card saved. Reverify the updated content." : "Flashcard created");
           onClose();
         }}
@@ -127,7 +121,7 @@ export function CardEditor({ card, onClose }: { card?: Flashcard; onClose: () =>
   );
 }
 export function FlashcardsPage() {
-  const { data, setData } = useLab();
+  const { data, actions } = useLab();
   const [search, setSearch] = useState("");
   const [course, setCourse] = useState("all");
   const [filter, setFilter] = useState("all");
@@ -234,7 +228,9 @@ export function FlashcardsPage() {
               <h3>{card.question}</h3>
               <p className="card-answer">{card.answer}</p>
               <div className="source-excerpt">
-                <strong>Original source</strong>
+                <strong>
+                  Original source{card.sourceLocator ? ` · ${card.sourceLocator}` : ""}
+                </strong>
                 {card.source || "No source provided."}
               </div>
               <div className="card-item-footer">
@@ -289,14 +285,9 @@ export function FlashcardsPage() {
         description="The card and its review history will be removed. Past quiz results will remain."
         open={Boolean(deleting)}
         onClose={() => setDeleting(null)}
-        onConfirm={() => {
+        onConfirm={async () => {
           if (!deleting) return;
-          setData((d) => ({
-            ...d,
-            cards: d.cards.filter((c) => c.id !== deleting.id),
-            reviews: d.reviews.filter((r) => r.cardId !== deleting.id),
-          }));
-          toast.success("Flashcard deleted");
+          if (await actions.deleteCard(deleting.id)) toast.success("Flashcard deleted");
         }}
       />
       {verify && (
@@ -323,11 +314,8 @@ export function FlashcardsPage() {
               Cancel
             </Button>
             <Button
-              onClick={() => {
-                setData((d) => ({
-                  ...d,
-                  cards: d.cards.map((c) => (c.id === verify.id ? { ...c, verified: true } : c)),
-                }));
+              onClick={async () => {
+                if (!(await actions.verifyCard(verify.id))) return;
                 setVerify(null);
                 toast.success("Flashcard verified");
               }}

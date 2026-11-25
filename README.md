@@ -11,9 +11,10 @@ Project 02 of the Xstarf portfolio. Independent of `~/Projects/Xstarf` (Project 
 | Version | Edition | Storage | Status |
 | --- | --- | --- | --- |
 | `v0.1.0-local-first` | Static SPA | Each visitor's browser (`localStorage`) | Released |
-| `v0.2.x` | Server edition | PostgreSQL + private file storage, per-user accounts | In development |
+| `v0.2.0` | Server edition | PostgreSQL + private file storage, per-user accounts | See `docs/releases/v0.2.0.md` |
 
 The local-first edition has **no accounts, no synchronization, and no server-side storage**.
+The server edition stores each account's data on the server; see `docs/server-edition/`.
 
 ## Layout
 
@@ -34,13 +35,27 @@ Requires Docker with Buildx. The host does not need Node or Bun.
 
 ```sh
 make web-install web-check web-test     # Bun 1.4.4 in a container, frozen lockfile
-make local-first-up                     # http://127.0.0.1:18510
+make local-first-up                     # http://127.0.0.1:18510 (image from the v0.1.0 release)
 make release-local-first                # artifacts + SHA256SUMS in releases/v0.1.0-local-first/
+```
+
+## Quick start (server edition)
+
+```sh
+make api-test                           # pytest against a throwaway PostgreSQL (tmpfs)
+make server-up                          # secrets, build, migrate, start: http://127.0.0.1:18520
+docker compose -f infrastructure/deployment/compose/server.compose.yaml \
+  exec api python -m api.cli create-user you@example.com
+make server-backup                      # consistent database + file backup in var/backups/
+make release-server                     # artifacts + SHA256SUMS in releases/v0.2.0/ (from the tag)
 ```
 
 ## Documentation
 
 - `docs/source-audit.md` — audit of the imported Lovable source
 - `docs/architecture.md` — layers, editions, ports
-- `docs/deployment/local-first-handover.md` — deployment specification for Project 01
+- `docs/deployment/local-first-handover.md` — v0.1 deployment specification for Project 01
+- `docs/server-edition/` — server edition: security model and limitations, operations,
+  v0.2 deployment handover for Project 01
+- `docs/releases/` — release notes, verification results, checksums
 - `docs/provenance/` — the original Lovable acceptance report and roadmap

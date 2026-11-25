@@ -1,0 +1,163 @@
+# Xstarf StudyLab server edition: PostgreSQL, migrations, API, worker, and the web entry point.
+# This file is the production manifest: it references prebuilt images only. To build the images
+# from source, add the build overlay:
+#   docker compose -f server.compose.yaml -f server.build.yaml build
+#
+#   ./init-secrets.sh                                    (once; writes the secrets directory)
+#   docker compose -f server.compose.yaml up -d --wait   (migrations run before the API starts)
+#   docker compose -f server.compose.yaml exec api python -m api.cli create-user owner@example.com
+#
+# Only the web container publishes a port, on loopback by default. PostgreSQL, the API, and the
+# worker are reachable only on internal networks. All state is in the two named volumes.
+#
+# Client addresses: the gateway (Project 01) connects to the published port and sends
+# X-Forwarded-For. The web container accepts that header only from STUDYLAB_TRUSTED_PROXY (the
+# address connections from the host arrive from: the gateway of the "public" network) and passes
+# the single resolved address on. The API trusts forwarded headers only from the web container's
+# fixed address on the internal "edge" network.
+name: ${STUDYLAB_INSTANCE:-xstarf-studylab-server}
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+x-backend: &backend
+  image: xstarf-studylab/api:${STUDYLAB_VERSION:-0.2.0}
+  pull_policy: never
+  environment: &backend-env
+    STUDYLAB_ENVIRONMENT: production
+    STUDYLAB_SECRETS_DIR: /run/secrets
+    STUDYLAB_REGISTRATION_MODE: ${STUDYLAB_REGISTRATION_MODE:-closed}
+    STUDYLAB_SESSION_COOKIE_SECURE: ${STUDYLAB_SESSION_COOKIE_SECURE:-true}
+    STUDYLAB_ALLOWED_ORIGINS: ${STUDYLAB_ALLOWED_ORIGINS:-[]}
+  secrets: [studylab_database_url]
+  read_only: true
+  tmpfs:
+    - /tmp:size=64m
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  logging: *logging
+
+services:
+  postgres:
+    image: postgres:17-alpine@sha256:dc17045ccfd343b49600570ea734b9c4991cf1c3f3302e67df51e3b402dd55c4
+    pull_policy: missing
+    environment:
+      POSTGRES_DB: studylab
+      POSTGRES_USER: studylab
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    secrets: [postgres_password]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U studylab -d studylab"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    shm_size: 128m
+    mem_limit: 512m
+    restart: unless-stopped
+    logging: *logging
+    networks: [backend]
+
+  migrate:
+    <<: *backend
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [backend]
+
+  api:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      FORWARDED_ALLOW_IPS: ${STUDYLAB_EDGE_WEB_ADDRESS:-10.231.52.10}
+    volumes:
+      - storage:/var/lib/studylab/storage
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    mem_limit: 512m
+    cpus: 1.0
+    networks: [backend, edge]
+
+  worker:
+    <<: *backend
+    command: ["python", "-m", "infrastructure.worker"]
+    volumes:
+      - storage:/var/lib/studylab/storage
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,sys,time; sys.exit(0 if time.time() - os.path.getmtime('/tmp/studylab-worker-heartbeat') < 180 else 1)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    # Extraction runs in a child process capped at 768 MB of address space.
+    mem_limit: 1g
+    cpus: 1.0
+    networks: [backend]
+
+  web:
+    image: xstarf-studylab/web:${STUDYLAB_VERSION:-0.2.0}
+    pull_policy: never
+    environment:
+      STUDYLAB_TRUSTED_PROXY: ${STUDYLAB_TRUSTED_PROXY:-10.231.53.1}
+    ports:
+      - "${STUDYLAB_BIND_ADDRESS:-127.0.0.1}:${STUDYLAB_SERVER_PORT:-18520}:8080"
+    read_only: true
+    tmpfs:
+      - /tmp:size=8m,uid=101,gid=101
+      - /var/cache/nginx:size=32m,uid=101,gid=101
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      api:
+        condition: service_healthy
+    mem_limit: 64m
+    cpus: 0.5
+    restart: unless-stopped
+    logging: *logging
+    networks:
+      public: {}
+      edge:
+        ipv4_address: ${STUDYLAB_EDGE_WEB_ADDRESS:-10.231.52.10}
+
+secrets:
+  postgres_password:
+    file: ${STUDYLAB_SECRETS_PATH:-../../../var/secrets}/postgres_password
+  studylab_database_url:
+    file: ${STUDYLAB_SECRETS_PATH:-../../../var/secrets}/studylab_database_url
+
+volumes:
+  pgdata:
+    name: ${STUDYLAB_INSTANCE:-xstarf-studylab-server}-pgdata
+  storage:
+    name: ${STUDYLAB_INSTANCE:-xstarf-studylab-server}-storage
+
+networks:
+  backend:
+    name: ${STUDYLAB_INSTANCE:-xstarf-studylab-server}-backend
+    internal: true
+  edge:
+    name: ${STUDYLAB_INSTANCE:-xstarf-studylab-server}-edge
+    internal: true
+    ipam:
+      config:
+        - subnet: ${STUDYLAB_EDGE_SUBNET:-10.231.52.0/28}
+  public:
+    name: ${STUDYLAB_INSTANCE:-xstarf-studylab-server}-public
+    ipam:
+      config:
+        - subnet: ${STUDYLAB_PUBLIC_SUBNET:-10.231.53.0/28}
+          gateway: ${STUDYLAB_TRUSTED_PROXY:-10.231.53.1}

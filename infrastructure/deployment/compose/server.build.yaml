@@ -1,0 +1,27 @@
+# Build overlay for server.compose.yaml (development and release builds; not shipped).
+#   docker compose -f server.compose.yaml -f server.build.yaml up -d --build --wait
+# var/wheels (hash-locked wheel cache) and var/cache/toolcache (npm/Bun caches) are optional
+# offline caches; without them packages are downloaded and still verified against the locks.
+services:
+  migrate:
+    build:
+      context: ../../..
+      dockerfile: infrastructure/deployment/api/Dockerfile
+      additional_contexts:
+        wheels: ../../../var/wheels
+      args:
+        VERSION: ${STUDYLAB_VERSION:-0.2.0}
+        REVISION: ${STUDYLAB_REVISION:-unknown}
+        CREATED: ${STUDYLAB_CREATED:-}
+
+  web:
+    build:
+      context: ../../..
+      dockerfile: infrastructure/deployment/web/Dockerfile
+      additional_contexts:
+        toolcache: ../../../var/cache/toolcache
+      args:
+        NGINX_CONF: server.conf
+        VERSION: ${STUDYLAB_VERSION:-0.2.0}
+        REVISION: ${STUDYLAB_REVISION:-unknown}
+        CREATED: ${STUDYLAB_CREATED:-}

@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLab } from "./store";
-import { isDue, recordReview, percent, nextStudyQueue } from "./model";
+import { isDue, percent, nextStudyQueue } from "./model";
 import {
   PageHeading,
   Field,
@@ -24,6 +24,7 @@ import {
 } from "./shared";
 
 type Session = {
+  id: string;
   queue: string[];
   index: number;
   graded: number[];
@@ -35,7 +36,8 @@ type Session = {
   decisions: number;
 };
 export function StudyPage({ initialCourse }: { initialCourse?: string }) {
-  const { data, setData } = useLab();
+  const { data, actions } = useLab();
+  const [busy, setBusy] = useState(false);
   const [course, setCourse] = useState(
     initialCourse && data.courses.some((c) => c.id === initialCourse)
       ? initialCourse
@@ -54,9 +56,16 @@ export function StudyPage({ initialCourse }: { initialCourse?: string }) {
   const selected = courseCards.filter(
     (c) => scope === "all" || isDue(data, c.id) || c.difficulty === "Hard",
   );
-  function start(ids = selected.map((c) => c.id)) {
+  async function start(ids = selected.map((c) => c.id), missedOnly = false) {
     if (!ids.length) return;
+    const started = await actions.startStudy(
+      course,
+      missedOnly ? "missed" : scope === "all" ? "all" : "due",
+      ids,
+    );
+    if (!started) return;
     setSession({
+      id: started.id,
       queue: ids,
       index: 0,
       graded: [],
@@ -70,9 +79,12 @@ export function StudyPage({ initialCourse }: { initialCourse?: string }) {
     setFlipped(false);
   }
   const card = data.cards.find((c) => c.id === session?.queue[session.index]);
-  function grade(correct: boolean) {
-    if (!session || !card || session.graded.includes(session.index)) return;
-    setData((d) => recordReview(d, card.id, correct));
+  async function grade(correct: boolean) {
+    if (!session || !card || busy || session.graded.includes(session.index)) return;
+    setBusy(true);
+    const review = await actions.recordReview(card.id, correct, session.id);
+    setBusy(false);
+    if (!review) return;
     const repeatHard = card.difficulty === "Hard" && !session.hardRepeated.includes(card.id);
     const next = nextStudyQueue(
       session.queue,
@@ -99,6 +111,7 @@ export function StudyPage({ initialCourse }: { initialCourse?: string }) {
       finished: next.finished,
       decisions: session.decisions + 1,
     });
+    if (next.finished) void actions.finishStudy(session.id);
     setFlipped(false);
   }
   function move(step: number) {
@@ -150,7 +163,7 @@ export function StudyPage({ initialCourse }: { initialCourse?: string }) {
               cards
             </span>
           </div>
-          <Button size="lg" disabled={!selected.length} onClick={() => start()}>
+          <Button size="lg" disabled={!selected.length} onClick={() => void start()}>
             <Brain />
             Start session <ArrowRight />
           </Button>
@@ -188,7 +201,7 @@ export function StudyPage({ initialCourse }: { initialCourse?: string }) {
           </div>
           <div className="summary-actions">
             {session.missed.length > 0 && (
-              <Button onClick={() => start(session.missed)}>
+              <Button onClick={() => void start(session.missed, true)}>
                 <RotateCcw />
                 Review missed cards
               </Button>
@@ -213,7 +226,10 @@ export function StudyPage({ initialCourse }: { initialCourse?: string }) {
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => setSession({ ...session, finished: true })}
+              onClick={() => {
+                void actions.finishStudy(session.id);
+                setSession({ ...session, finished: true });
+              }}
             >
               End session
             </Button>
@@ -251,16 +267,16 @@ export function StudyPage({ initialCourse }: { initialCourse?: string }) {
           <div className="study-controls">
             <Button
               variant="outline"
-              disabled={!flipped || session.graded.includes(session.index)}
-              onClick={() => grade(false)}
+              disabled={!flipped || busy || session.graded.includes(session.index)}
+              onClick={() => void grade(false)}
             >
               <RotateCcw />
               Need Review
             </Button>
             <Button
               variant="success"
-              disabled={!flipped || session.graded.includes(session.index)}
-              onClick={() => grade(true)}
+              disabled={!flipped || busy || session.graded.includes(session.index)}
+              onClick={() => void grade(true)}
             >
               <Check />
               Got It

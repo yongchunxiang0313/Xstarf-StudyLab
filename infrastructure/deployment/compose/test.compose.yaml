@@ -1,0 +1,45 @@
+# Backend test run: a throwaway PostgreSQL on an internal network plus the API test image.
+#   docker compose -f infrastructure/deployment/compose/test.compose.yaml run --rm --build tests
+#   docker compose -f infrastructure/deployment/compose/test.compose.yaml down -v
+name: xstarf-studylab-test
+
+services:
+  postgres:
+    image: postgres:17-alpine@sha256:dc17045ccfd343b49600570ea734b9c4991cf1c3f3302e67df51e3b402dd55c4
+    environment:
+      POSTGRES_DB: studylab_test
+      POSTGRES_USER: studylab_test
+      POSTGRES_PASSWORD: studylab_test_only
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U studylab_test -d studylab_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    networks: [test]
+
+  tests:
+    build:
+      context: ../../..
+      dockerfile: infrastructure/deployment/api/Dockerfile
+      target: test
+      additional_contexts:
+        wheels: ../../../var/wheels
+    image: xstarf-studylab/api-test:dev
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      STUDYLAB_ENVIRONMENT: test
+      STUDYLAB_DATABASE_URL: postgresql+psycopg://studylab_test:studylab_test_only@postgres:5432/studylab_test
+      STUDYLAB_STORAGE_ROOT: /tmp/storage
+      STUDYLAB_REGISTRATION_MODE: open
+      STUDYLAB_SESSION_COOKIE_SECURE: "false"
+    tmpfs:
+      - /tmp
+    networks: [test]
+
+networks:
+  test:
+    internal: true

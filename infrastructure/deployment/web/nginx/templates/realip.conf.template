@@ -1,0 +1,7 @@
+# Rendered at container start into /tmp/realip.conf (nginx image envsubst entrypoint).
+# The client address is taken from X-Forwarded-For only when the connection comes from the
+# trusted gateway, and then only the last entry (the one the gateway appended) is used, so a
+# client cannot choose its own address. Connections from anywhere else keep their peer address.
+set_real_ip_from ${STUDYLAB_TRUSTED_PROXY};
+real_ip_header X-Forwarded-For;
+real_ip_recursive off;

@@ -10,11 +10,27 @@ import {
   Plus,
   Download,
   Check,
+  Upload,
+  RotateCcw,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useLab } from "./store";
-import { uid, extractCandidates, importCards, type Candidate, type Material } from "./model";
+import { api } from "./api";
+import { extractCandidates, importCards, type Candidate, type Material } from "./model";
+
+function formatBytes(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+function statusText(m: Material) {
+  if (m.status === "pending") return "Queued for text extraction…";
+  if (m.status === "processing") return "Extracting text…";
+  if (m.status === "failed") return `Extraction failed: ${m.statusMessage ?? "unknown error"}`;
+  const chars = `${(m.extractedChars ?? 0).toLocaleString()} characters extracted`;
+  return m.statusMessage ? `${chars}. ${m.statusMessage}` : chars;
+}
 import {
   PageHeading,
   SectionTitle,
@@ -27,7 +43,9 @@ import {
   IconAction,
 } from "./shared";
 export function MaterialsPage() {
-  const { data, setData } = useLab();
+  const { data, actions } = useLab();
+  const [uploading, setUploading] = useState(false);
+  const docInput = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<"notes" | "import">("notes");
   const [course, setCourse] = useState(
     data.courses.find((c) => !c.demo)?.id ?? data.courses[0]?.id ?? "",
@@ -54,26 +72,34 @@ export function MaterialsPage() {
     setCandidates(next);
     setSelected(new Set(next.map((_, i) => i)));
   }
-  function saveNotes() {
+  async function saveNotes() {
     if (!course || !title.trim() || !content.trim()) {
       toast.error("Choose a course and enter a title and material.");
       return;
     }
-    const m: Material = {
-      id: editingId ?? uid(),
-      courseId: course,
-      title: title.trim(),
-      content,
-      createdAt: new Date().toISOString(),
-    };
-    setData((d) => ({
-      ...d,
-      materials: editingId
-        ? d.materials.map((x) => (x.id === editingId ? m : x))
-        : [...d.materials, m],
-    }));
+    const m = await actions.saveNote(course, title.trim(), content, editingId ?? undefined);
+    if (!m) return;
     setEditingId(m.id);
     toast.success("Course material saved");
+  }
+  async function uploadDocument(file: File | undefined) {
+    if (!file || !course) return;
+    setUploading(true);
+    const m = await actions.uploadFile(course, file, title.trim());
+    setUploading(false);
+    if (m) toast.success(`${m.fileName ?? "File"} uploaded. Text extraction is running.`);
+  }
+  async function extractFromSaved(m: Material) {
+    const found = await actions.candidates(m.id, topic.trim() || "General");
+    if (found) preview(found);
+  }
+  async function viewMaterial(m: Material) {
+    if (m.kind !== "file") {
+      setView(m);
+      return;
+    }
+    const detail = await actions.materialDetail(m.id);
+    if (detail) setView(detail.material);
   }
   async function loadFile(file: File | undefined, kind: "notes" | "cards") {
     if (!file) return;
@@ -189,6 +215,16 @@ export function MaterialsPage() {
                     e.target.value = "";
                   }}
                 />
+                <input
+                  type="file"
+                  accept=".pdf,.docx,.pptx,.txt,.md,.markdown"
+                  ref={docInput}
+                  hidden
+                  onChange={(e) => {
+                    void uploadDocument(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
                 <div className="flex flex-wrap gap-2 mb-5">
                   <Button variant="outline" onClick={() => txtInput.current?.click()}>
                     <FileUp />
@@ -196,7 +232,15 @@ export function MaterialsPage() {
                   </Button>
                   <Button
                     variant="outline"
-                    onClick={saveNotes}
+                    disabled={!course || uploading}
+                    onClick={() => docInput.current?.click()}
+                  >
+                    <Upload />
+                    {uploading ? "Uploading…" : "Upload document"}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => void saveNotes()}
                     disabled={!course || !title.trim() || !content.trim()}
                   >
                     <Save />
@@ -211,9 +255,11 @@ export function MaterialsPage() {
                   </Button>
                 </div>
                 <div className="material-hint">
-                  <strong>Local extraction, not generative AI</strong>Only structured Q: / A: pairs
-                  and Term: Definition lines become candidate cards. Check every answer against the
-                  source before verifying.
+                  <strong>Rule-based extraction, not generative AI</strong>Only structured Q: / A:
+                  pairs and Term: Definition lines become candidate cards. Check every answer
+                  against the source before verifying. Uploaded PDF, Word (.docx), and PowerPoint
+                  (.pptx) files are read for their text layer only; scanned pages need OCR, which
+                  StudyLab does not provide.
                 </div>
               </>
             ) : (
@@ -290,7 +336,7 @@ export function MaterialsPage() {
                     <div className="material-record-top">
                       <h3>{m.title}</h3>
                       <div className="flex">
-                        <IconAction label={`View ${m.title}`} onClick={() => setView(m)}>
+                        <IconAction label={`View ${m.title}`} onClick={() => void viewMaterial(m)}>
                           <Eye />
                         </IconAction>
                         <IconAction label={`Delete ${m.title}`} onClick={() => setDeleting(m)}>
@@ -298,34 +344,75 @@ export function MaterialsPage() {
                         </IconAction>
                       </div>
                     </div>
-                    <p>
-                      {m.content.length.toLocaleString()} characters ·{" "}
-                      {new Date(m.createdAt).toLocaleDateString()}
-                    </p>
-                    <p className="card-answer">
-                      {m.content.slice(0, 170)}
-                      {m.content.length > 170 ? "…" : ""}
-                    </p>
+                    {m.kind === "file" ? (
+                      <>
+                        <p>
+                          {m.fileName} · {formatBytes(m.sizeBytes ?? 0)}
+                          {m.pageCount
+                            ? ` · ${m.pageCount} ${m.fileName?.toLowerCase().endsWith(".pptx") ? "slide" : "page"}${m.pageCount === 1 ? "" : "s"}`
+                            : ""}{" "}
+                          · {new Date(m.createdAt).toLocaleDateString()}
+                        </p>
+                        <p
+                          className={
+                            m.status === "failed" ? "material-status-failed" : "card-answer"
+                          }
+                        >
+                          {statusText(m)}
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p>
+                          {m.content.length.toLocaleString()} characters ·{" "}
+                          {new Date(m.createdAt).toLocaleDateString()}
+                        </p>
+                        <p className="card-answer">
+                          {m.content.slice(0, 170)}
+                          {m.content.length > 170 ? "…" : ""}
+                        </p>
+                      </>
+                    )}
                     <div className="flex gap-2 mt-3">
+                      {m.kind === "file" ? (
+                        <>
+                          <Button variant="ghost" size="sm" asChild>
+                            <a href={api.fileUrl(m.id)} download>
+                              <Download />
+                              Original file
+                            </a>
+                          </Button>
+                          {m.status === "failed" && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => void actions.reprocessMaterial(m.id)}
+                            >
+                              <RotateCcw />
+                              Retry
+                            </Button>
+                          )}
+                        </>
+                      ) : (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setTab("notes");
+                            setTitle(m.title);
+                            setContent(m.content);
+                            setEditingId(m.id);
+                          }}
+                        >
+                          <Files />
+                          Edit material
+                        </Button>
+                      )}
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => {
-                          setTab("notes");
-                          setTitle(m.title);
-                          setContent(m.content);
-                          setEditingId(m.id);
-                        }}
-                      >
-                        <Files />
-                        Edit material
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() =>
-                          preview(extractCandidates(m.content, topic.trim() || "General"))
-                        }
+                        disabled={m.kind === "file" && m.status !== "succeeded"}
+                        onClick={() => void extractFromSaved(m)}
                       >
                         <WandSparkles />
                         Extract cards
@@ -384,19 +471,13 @@ export function MaterialsPage() {
             </Button>
             <Button
               disabled={!selected.size || !course}
-              onClick={() => {
-                const newCards = candidates
-                  .filter((_, i) => selected.has(i))
-                  .map((c) => ({
-                    ...c,
-                    id: uid(),
-                    courseId: course,
-                    verified: false,
-                    difficulty: "Medium" as const,
-                    createdAt: new Date().toISOString(),
-                  }));
-                setData((d) => ({ ...d, cards: [...d.cards, ...newCards] }));
-                toast.success(`${newCards.length} flashcards added`);
+              onClick={async () => {
+                const added = await actions.addCards(
+                  course,
+                  candidates.filter((_, i) => selected.has(i)),
+                );
+                if (!added) return;
+                toast.success(`${added.length} flashcards added`);
                 setCandidates([]);
               }}
             >
@@ -414,8 +495,18 @@ export function MaterialsPage() {
           onClose={() => setView(null)}
           wide
         >
-          <div className="source-excerpt">{view.content}</div>
+          <div className="source-excerpt">
+            {view.content || "No text was extracted from this file."}
+          </div>
           <div className="form-actions">
+            {view.kind === "file" && (
+              <Button variant="outline" asChild>
+                <a href={api.fileUrl(view.id)} download>
+                  <Download />
+                  Original file
+                </a>
+              </Button>
+            )}
             <Button
               variant="outline"
               onClick={() => {
@@ -439,9 +530,9 @@ export function MaterialsPage() {
         description="The saved source text will be removed. Source excerpts already copied into flashcards will remain."
         open={Boolean(deleting)}
         onClose={() => setDeleting(null)}
-        onConfirm={() => {
+        onConfirm={async () => {
           if (!deleting) return;
-          setData((d) => ({ ...d, materials: d.materials.filter((m) => m.id !== deleting.id) }));
+          if (!(await actions.deleteMaterial(deleting.id))) return;
           if (editingId === deleting.id) setEditingId(null);
           toast.success("Material deleted");
         }}

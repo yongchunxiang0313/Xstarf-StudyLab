@@ -1,0 +1,13 @@
+# Server edition runtime dependencies. Locked with hashes in base.lock (requirements/lock.sh).
+fastapi==0.160.0
+starlette==1.10.0
+uvicorn==0.34.0
+pydantic==2.10.4
+pydantic-settings==2.7.1
+email-validator==2.2.0
+SQLAlchemy==2.0.36
+alembic==1.14.0
+psycopg[binary]==3.2.3
+argon2-cffi==25.1.0
+argon2-cffi-bindings==26.1.0
+pypdf==6.21.4

@@ -1,17 +1,15 @@
-# Xstarf StudyLab v0.1.x — local-first edition.
+# Xstarf StudyLab v0.1.x — local-first edition, run from the released image.
 # One stateless static web container; learning data stays in each visitor's browser.
-#   docker compose -f infrastructure/deployment/compose/local-first.compose.yaml up -d --build
+# The image is built from the v0.1.0-local-first tag (infrastructure/release/build-local-first.sh)
+# or loaded from the release artifact:
+#   gunzip -c releases/v0.1.0-local-first/xstarf-studylab-web-image-0.1.0-local-first.tar.gz | docker load
+#   docker compose -f infrastructure/deployment/compose/local-first.compose.yaml up -d
 name: xstarf-studylab-local-first
 
 services:
   web:
-    image: xstarf-studylab/web-local-first:${STUDYLAB_VERSION:-0.1.0-local-first}
-    build:
-      context: ../../..
-      dockerfile: infrastructure/deployment/web/Dockerfile.local-first
-      args:
-        VERSION: ${STUDYLAB_VERSION:-0.1.0-local-first}
-        REVISION: ${STUDYLAB_REVISION:-unknown}
+    image: xstarf-studylab/web-local-first:${STUDYLAB_LOCAL_FIRST_VERSION:-0.1.0-local-first}
+    pull_policy: never
     ports:
       - "${STUDYLAB_BIND_ADDRESS:-127.0.0.1}:${STUDYLAB_LOCAL_FIRST_PORT:-18510}:8080"
     read_only: true

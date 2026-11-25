@@ -23,6 +23,10 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"; docker rm -f "studylab-release-$$" >/dev/null 2>&1 || true' EXIT
 mkdir -p "$WORK/src"
 git archive --format=tar "$COMMIT" | tar -x -C "$WORK/src"
+[ -f "$WORK/src/infrastructure/deployment/web/Dockerfile.local-first" ] || {
+  echo "$TAG is not a local-first release (only the v0.1 line is)" >&2
+  exit 1
+}
 
 cache_args=()
 [ -d "$ROOT/var/cache/toolcache" ] && cache_args=(--build-context "toolcache=$ROOT/var/cache/toolcache")

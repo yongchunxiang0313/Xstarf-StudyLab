@@ -29,15 +29,15 @@ browser ──HTTP──▶ nginx (static files, CSP) ── no server state
   not involved. Data never leaves the browser.
 - Build: TanStack Start in SPA mode → `dist/client/_shell.html` + hashed `/assets`.
 
-### v0.2.x — server edition (Priority B)
+### v0.2.x — server edition
 
 ```
 browser ──HTTPS──▶ gateway ──▶ web (nginx: SPA + /api reverse proxy)
                                    └──▶ api (FastAPI/uvicorn) ──▶ PostgreSQL
-                                                         └──────▶ private file storage volume
+                                   worker (document extraction) ──▶ private file storage volume
 ```
 
-Described in detail in `docs/server-edition.md` once implemented.
+Described in detail in `docs/server-edition/README.md`.
 
 ## Ports (loopback only on the development host)
 
@@ -46,5 +46,6 @@ Described in detail in `docs/server-edition.md` once implemented.
 | 18510 | Local-first release container |
 | 18515 | Vite development server |
 | 18520 | Server edition web entry point (SPA + `/api`) |
+| 18529 | Restore-drill instance (temporary) |
 
 PostgreSQL and the API are never published on the host in the server edition.

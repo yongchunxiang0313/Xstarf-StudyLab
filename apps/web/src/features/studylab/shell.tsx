@@ -35,7 +35,8 @@ export function LabShell({ children }: { children: ReactNode }) {
   const [mobile, setMobile] = useState(false);
   const path = useRouterState({ select: (state) => state.location.pathname });
   const current = items.find((i) => i.path === path)?.name ?? "Workspace";
-  const { data, saved, ready } = useLab();
+  const { data, saved, ready, user } = useLab();
+  const initials = (user.displayName || user.email).slice(0, 2).toUpperCase() || "XS";
   return (
     <div className={`app-shell ${collapsed ? "sidebar-collapsed" : ""}`}>
       {mobile && <div className="mobile-scrim" onClick={() => setMobile(false)} />}
@@ -87,9 +88,9 @@ export function LabShell({ children }: { children: ReactNode }) {
             </span>
             <h3>Your workspace. Your data.</h3>
             <p>
-              Saved on this browser.
+              Stored in your StudyLab account.
               <br />
-              Always in your control.
+              Export a copy anytime.
             </p>
             <Link to="/settings">
               Manage your data <ArrowUpRight size={14} />
@@ -105,10 +106,10 @@ export function LabShell({ children }: { children: ReactNode }) {
             <span>Collapse sidebar</span>
           </Button>
           <div className="sidebar-footer">
-            <span className="avatar">XS</span>
+            <span className="avatar">{initials}</span>
             <div>
-              <strong>Personal workspace</strong>
-              <small>Local · No account needed</small>
+              <strong>{user.displayName || "Personal workspace"}</strong>
+              <small>{user.email}</small>
             </div>
             <span className="status-dot" />
           </div>
@@ -135,12 +136,14 @@ export function LabShell({ children }: { children: ReactNode }) {
               <span className="status-dot" />
               {ready
                 ? saved
-                  ? "All changes saved locally"
-                  : "Export to keep your data"
+                  ? "All changes saved"
+                  : "Server unavailable · last change not saved"
                 : "Loading workspace"}
             </span>
             <span className="topbar-divider" />
-            <span className="avatar avatar-light">XS</span>
+            <span className="avatar avatar-light" title={user.email}>
+              {initials}
+            </span>
           </div>
         </header>
         <main className="main-content">{children}</main>
