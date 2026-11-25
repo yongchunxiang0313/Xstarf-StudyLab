@@ -164,6 +164,7 @@ export function AuthScreen({ onSignedIn }: { onSignedIn: () => void }) {
   }
 
   const registrationOpen = config?.registrationOpen === true;
+  const registrationClosed = config !== null && config.registrationOpen === false;
 
   if (view === "check-email") {
     return (
@@ -367,11 +368,11 @@ export function AuthScreen({ onSignedIn }: { onSignedIn: () => void }) {
             Create an account
           </button>
         </p>
-      ) : (
+      ) : registrationClosed ? (
         <p className="material-hint auth-note">
           Accounts on this server are created by its administrator.
         </p>
-      )}
+      ) : null}
     </AuthLayout>
   );
 }

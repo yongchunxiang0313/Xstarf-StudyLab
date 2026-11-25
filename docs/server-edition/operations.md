@@ -84,8 +84,11 @@ cloud-synced folders, Git, or release artifacts. Verify `SHA256SUMS` after every
 2. Start PostgreSQL only (a new volume initializes from the instance's secrets).
 3. `pg_restore`.
 4. Unpack the files into the storage volume.
-5. Start the full stack. The migration step upgrades a backup taken by an older version.
-6. Run `verify-storage` and compare row counts and file hashes with the backup's inventory.
+5. Run the migration step so an older backup matches this version's schema.
+6. Run `verify-storage` and compare row counts and file hashes with the backup's inventory, before
+   the API and worker start. A queued extraction in the backup completes after the worker starts
+   and then adds document chunks; that is the job finishing, and it is not compared as drift.
+7. Start the full stack.
 
 The images of the version that made the backup (or newer) must be loaded, and `init-secrets.sh`
 must have run for the instance. Restored databases get the instance's password; the backup does

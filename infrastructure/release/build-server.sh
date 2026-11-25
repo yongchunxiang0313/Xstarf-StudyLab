@@ -47,7 +47,13 @@ cp "$WORK/src/infrastructure/deployment/compose/server.compose.yaml" \
    "$WORK/src/infrastructure/deployment/compose/production.env.example" "$B/infrastructure/deployment/compose/"
 cp "$WORK/src/infrastructure/operations/"*.sh "$B/infrastructure/operations/"
 cp -r "$WORK/src/docs/server-edition" "$B/docs/"
-cp "$WORK/src/docs/server-edition/deployment-handover.md" "$B/DEPLOYMENT.md"
+# A release-specific handover (docs/server-edition/<tag>-handover.md) is the bundle's
+# DEPLOYMENT.md. Older tags keep docs/server-edition/deployment-handover.md.
+HANDOVER="$WORK/src/docs/server-edition/deployment-handover.md"
+if [ -f "$WORK/src/docs/server-edition/${TAG}-handover.md" ]; then
+  HANDOVER="$WORK/src/docs/server-edition/${TAG}-handover.md"
+fi
+cp "$HANDOVER" "$B/DEPLOYMENT.md"
 printf 'version=%s\ncommit=%s\napi_image=%s\nweb_image=%s\n' "$VERSION" "$COMMIT" "$API_IMAGE" "$WEB_IMAGE" > "$B/VERSION"
 
 mkdir -p "$OUT"
