@@ -1,8 +1,11 @@
 """Administrative commands, run inside the API container.
 
-    python -m api.cli create-user EMAIL [--name NAME]    (password read from STDIN or prompt)
-    python -m api.cli disable-user EMAIL
-    python -m api.cli verify-storage                     (database/file consistency report, JSON)
+    python -m api.cli create-user EMAIL [--name NAME] [--username NAME]
+                                       (verified account; password read from STDIN or prompt)
+    python -m api.cli disable-user EMAIL    (blocks sign-in and ends all sessions)
+    python -m api.cli enable-user EMAIL
+    python -m api.cli send-test-email TO    (delivers one message synchronously; prints the result)
+    python -m api.cli verify-storage        (database/file consistency report, JSON)
 """
 
 import argparse
@@ -18,7 +21,8 @@ from infrastructure.config import get_settings
 from infrastructure.database.base import Base
 from infrastructure.database.models import Material, User, UserSession
 from infrastructure.database.session import session_scope
-from services import identity
+from infrastructure.email import EmailError, OutgoingEmail, get_provider
+from services import audit, identity, notifications
 from services.errors import DomainError
 
 
@@ -76,14 +80,38 @@ def verify_storage() -> dict[str, object]:
     return report
 
 
+def _send_test_email(to: str) -> int:
+    settings = get_settings()
+    provider = get_provider(settings)
+    if provider is None:
+        print("Email delivery is disabled (STUDYLAB_EMAIL_PROVIDER).", file=sys.stderr)
+        return 1
+    try:
+        address = identity.normalize_email(to)
+    except DomainError as exc:
+        print(exc.message, file=sys.stderr)
+        return 1
+    rendered = notifications.test_message(settings)
+    try:
+        message_id = provider.send(OutgoingEmail(address, rendered.subject, rendered.text, rendered.html))
+    except EmailError as exc:
+        kind = "permanent" if exc.permanent else "temporary"
+        print(f"Delivery failed ({kind}): {exc}", file=sys.stderr)
+        return 1
+    print(f"Sent via {settings.email_provider}: {message_id}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="studylab")
     sub = parser.add_subparsers(dest="command", required=True)
     create = sub.add_parser("create-user")
     create.add_argument("email")
     create.add_argument("--name", default="")
-    disable = sub.add_parser("disable-user")
-    disable.add_argument("email")
+    create.add_argument("--username", default=None)
+    for name in ("disable-user", "enable-user"):
+        sub.add_parser(name).add_argument("email")
+    sub.add_parser("send-test-email").add_argument("to")
     sub.add_parser("verify-storage")
     args = parser.parse_args(argv)
 
@@ -91,19 +119,24 @@ def main(argv: list[str] | None = None) -> int:
         report = verify_storage()
         print(json.dumps(report, indent=2, sort_keys=True))
         return 0 if report["consistent"] else 1
+    if args.command == "send-test-email":
+        return _send_test_email(args.to)
     try:
         with session_scope() as db:
             if args.command == "create-user":
-                user = identity.create_user(db, args.email, _password(), args.name)
+                user = identity.create_user(db, args.email, _password(), args.name, args.username)
                 print(f"Created {user.email}")
             else:
                 email = identity.normalize_email(args.email)
                 user = db.scalar(select(User).where(User.email == email))
                 if user is None:
                     raise SystemExit("No such user.")
-                user.is_active = False
-                db.execute(delete(UserSession).where(UserSession.user_id == user.id))
-                print(f"Disabled {user.email}")
+                user.is_active = args.command == "enable-user"
+                if not user.is_active:
+                    db.execute(delete(UserSession).where(UserSession.user_id == user.id))
+                kind = "account_enabled" if user.is_active else "account_disabled"
+                audit.record(db, kind, audit.Client(user_agent="api.cli"), user_id=user.id)
+                print(f"{'Enabled' if user.is_active else 'Disabled'} {user.email}")
     except DomainError as exc:
         print(exc.message, file=sys.stderr)
         return 1

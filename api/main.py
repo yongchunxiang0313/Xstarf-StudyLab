@@ -4,10 +4,11 @@ from fastapi import FastAPI
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from api import errors
-from api.routes import auth, backup, cards, courses, health, materials
+from api.routes import account, auth, backup, cards, courses, health, materials
 from infrastructure.config import get_settings
+from services.audit import install_log_redaction
 
-API_VERSION = "0.2.0"
+API_VERSION = "0.3.0"
 
 
 class RequestLimits:
@@ -78,6 +79,7 @@ class _BodyTooLarge(Exception):
 def create_app() -> FastAPI:
     settings = get_settings()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    install_log_redaction()
     public_docs = settings.environment == "development"
     app = FastAPI(
         title="Xstarf StudyLab API",
@@ -87,7 +89,7 @@ def create_app() -> FastAPI:
         openapi_url="/api/openapi.json" if public_docs else None,
     )
     errors.install(app)
-    for module in (health, auth, courses, materials, cards, backup):
+    for module in (health, auth, account, courses, materials, cards, backup):
         app.include_router(module.router)
     limit = max(settings.max_upload_bytes, settings.max_backup_bytes) + 256 * 1024
     app.add_middleware(RequestLimits, max_bytes=limit)

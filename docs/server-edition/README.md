@@ -94,8 +94,10 @@ publishes a port, on `127.0.0.1` by default.
   but only accepts `disabled`.
 - **Original files are not in JSON exports.** Exports contain extracted text; server backups
   (operations.md) include the files.
-- **No self-service.** There is no password reset by email, no self-registration (by design), no
-  account deletion from the UI, and no multi-user sharing.
+- **Registration stays closed until the owner opens it.** v0.3.0 can register accounts, verify
+  email, and reset passwords, but only when `STUDYLAB_REGISTRATION_MODE=open` and email delivery
+  is configured ([identity.md](identity.md), [email.md](email.md)). The default remains closed.
+  There is no multi-user sharing of a workspace.
 - **Single host.** One API process and one worker. No horizontal scaling, and no
   high-availability PostgreSQL.
 - **Backups stop writers briefly.** A consistent backup stops the API and worker for the

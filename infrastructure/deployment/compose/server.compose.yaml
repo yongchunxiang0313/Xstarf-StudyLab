@@ -24,7 +24,7 @@ x-logging: &logging
     max-file: "3"
 
 x-backend: &backend
-  image: xstarf-studylab/api:${STUDYLAB_VERSION:-0.2.0}
+  image: xstarf-studylab/api:${STUDYLAB_VERSION:-0.3.0}
   pull_policy: never
   environment: &backend-env
     STUDYLAB_ENVIRONMENT: production
@@ -32,6 +32,14 @@ x-backend: &backend
     STUDYLAB_REGISTRATION_MODE: ${STUDYLAB_REGISTRATION_MODE:-closed}
     STUDYLAB_SESSION_COOKIE_SECURE: ${STUDYLAB_SESSION_COOKIE_SECURE:-true}
     STUDYLAB_ALLOWED_ORIGINS: ${STUDYLAB_ALLOWED_ORIGINS:-[]}
+    STUDYLAB_PUBLIC_URL: ${STUDYLAB_PUBLIC_URL:-}
+    STUDYLAB_EMAIL_PROVIDER: ${STUDYLAB_EMAIL_PROVIDER:-disabled}
+    STUDYLAB_EMAIL_FROM: ${STUDYLAB_EMAIL_FROM:-}
+    STUDYLAB_EMAIL_REPLY_TO: ${STUDYLAB_EMAIL_REPLY_TO:-}
+    STUDYLAB_SMTP_HOST: ${STUDYLAB_SMTP_HOST:-}
+    STUDYLAB_SMTP_PORT: ${STUDYLAB_SMTP_PORT:-587}
+    STUDYLAB_SMTP_SECURITY: ${STUDYLAB_SMTP_SECURITY:-starttls}
+    STUDYLAB_SMTP_USERNAME: ${STUDYLAB_SMTP_USERNAME:-}
   secrets: [studylab_database_url]
   read_only: true
   tmpfs:
@@ -108,8 +116,25 @@ services:
     cpus: 1.0
     networks: [backend]
 
+  mailer:
+    <<: *backend
+    command: ["python", "-m", "infrastructure.mailer"]
+    secrets: [studylab_database_url, studylab_smtp_password]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,sys,time; sys.exit(0 if time.time() - os.path.getmtime('/tmp/studylab-mailer-heartbeat') < 180 else 1)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    mem_limit: 256m
+    cpus: 0.5
+    networks: [backend, egress]
+
   web:
-    image: xstarf-studylab/web:${STUDYLAB_VERSION:-0.2.0}
+    image: xstarf-studylab/web:${STUDYLAB_VERSION:-0.3.0}
     pull_policy: never
     environment:
       STUDYLAB_TRUSTED_PROXY: ${STUDYLAB_TRUSTED_PROXY:-10.231.53.1}
@@ -138,6 +163,8 @@ secrets:
     file: ${STUDYLAB_SECRETS_PATH:-../../../var/secrets}/postgres_password
   studylab_database_url:
     file: ${STUDYLAB_SECRETS_PATH:-../../../var/secrets}/studylab_database_url
+  studylab_smtp_password:
+    file: ${STUDYLAB_SECRETS_PATH:-../../../var/secrets}/studylab_smtp_password
 
 volumes:
   pgdata:
@@ -155,6 +182,10 @@ networks:
     ipam:
       config:
         - subnet: ${STUDYLAB_EDGE_SUBNET:-10.231.52.0/28}
+  # Outbound only (the SMTP relay). No other service joins it, so the API and worker
+  # cannot open connections to the internet.
+  egress:
+    name: ${STUDYLAB_INSTANCE:-xstarf-studylab-server}-egress
   public:
     name: ${STUDYLAB_INSTANCE:-xstarf-studylab-server}-public
     ipam:

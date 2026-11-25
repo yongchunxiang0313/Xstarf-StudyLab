@@ -3,7 +3,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -19,9 +19,26 @@ class Settings(BaseSettings):
 
     environment: Literal["development", "test", "production"] = "production"
     database_url: SecretStr = SecretStr("postgresql+psycopg://studylab@localhost:5432/studylab")
+    # Public origin of the web app (e.g. https://study.xstarf.ai), used for links in emails.
+    public_url: str = ""
 
     # Identity
+    # "open": anyone may create an account (email verification required before first sign-in).
+    # "closed": only the operator creates accounts (api.cli create-user).
     registration_mode: Literal["open", "closed"] = "closed"
+    terms_version: str = Field(default="2026-11-25", max_length=40)
+    privacy_version: str = Field(default="2026-11-25", max_length=40)
+    email_verification_hours: int = Field(default=24, ge=1)
+    password_reset_minutes: int = Field(default=60, ge=5)
+    email_change_hours: int = Field(default=24, ge=1)
+    # Accounts whose address was never verified are removed after this many days.
+    unverified_account_days: int = Field(default=7, ge=1)
+    registration_ip_hourly_limit: int = Field(default=5, ge=1)
+    registration_hourly_limit: int = Field(default=100, ge=1)
+    email_request_hourly_limit: int = Field(default=3, ge=1)
+    email_request_ip_hourly_limit: int = Field(default=20, ge=1)
+    token_failure_ip_limit: int = Field(default=30, ge=1)
+    security_event_retention_days: int = Field(default=365, ge=30)
     session_cookie_name: str = "studylab_session"
     session_cookie_secure: bool = True
     session_idle_hours: int = Field(default=24 * 7, ge=1)
@@ -49,6 +66,47 @@ class Settings(BaseSettings):
 
     # Optional model provider for future AI-assisted generation. Disabled: no generation happens.
     model_provider: Literal["disabled"] = "disabled"
+
+    # Transactional email (delivered by the mailer service from the email_outbox table).
+    # "smtp": any SMTP relay with authentication, e.g. the Amazon SES SMTP interface.
+    # "file": development capture, one .eml file per message in email_capture_dir.
+    # "memory": tests only. "disabled": messages are recorded as failed and never sent.
+    email_provider: Literal["disabled", "smtp", "file", "memory"] = "disabled"
+    email_from: str = ""
+    email_reply_to: str = ""
+    smtp_host: str = ""
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_security: Literal["starttls", "tls", "none"] = "starttls"
+    smtp_username: SecretStr = SecretStr("")
+    smtp_password: SecretStr = SecretStr("")
+    smtp_timeout_seconds: int = Field(default=20, ge=1, le=120)
+    email_capture_dir: Path = Path("/var/lib/studylab/mail-capture")
+    email_max_attempts: int = Field(default=5, ge=1, le=20)
+    # At most this many messages per recipient address per hour (protects against mail bombing).
+    email_recipient_hourly_limit: int = Field(default=5, ge=1)
+    mailer_poll_seconds: float = Field(default=2.0, gt=0)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> "Settings":
+        if self.environment == "production":
+            if self.email_provider in ("file", "memory"):
+                raise ValueError("email_provider 'file' and 'memory' are for development and tests only")
+            if self.email_provider == "smtp" and self.smtp_security == "none":
+                raise ValueError("smtp_security 'none' is not allowed in production")
+        if self.email_provider != "disabled":
+            if not self.public_url.startswith(("https://", "http://")):
+                raise ValueError("public_url is required when email is enabled")
+            if "@" not in self.email_from:
+                raise ValueError("email_from is required when email is enabled")
+            if self.email_provider == "smtp" and not self.smtp_host:
+                raise ValueError("smtp_host is required for the smtp email provider")
+        if self.registration_mode == "open" and self.email_provider == "disabled":
+            raise ValueError("open registration requires email delivery (email_provider)")
+        return self
+
+    @property
+    def email_enabled(self) -> bool:
+        return self.email_provider != "disabled"
 
 
 @lru_cache

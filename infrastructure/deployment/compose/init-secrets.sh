@@ -20,4 +20,10 @@ if [ ! -s "$DIR/studylab_database_url" ]; then
 fi
 # Compose bind-mounts secret files with their host permissions; the containers run as
 # non-root users (postgres 70, studylab 10001) and need read access.
-chmod 644 "$DIR/postgres_password" "$DIR/studylab_database_url"
+# Placeholder so Compose can mount the file before Amazon SES credentials exist.
+# Replace the contents with the SES SMTP password before setting STUDYLAB_EMAIL_PROVIDER=smtp.
+if [ ! -s "$DIR/studylab_smtp_password" ]; then
+  (umask 077 && printf '%s\n' 'not-configured' > "$DIR/studylab_smtp_password")
+  echo "created $DIR/studylab_smtp_password (placeholder; replace before enabling email)"
+fi
+chmod 644 "$DIR/postgres_password" "$DIR/studylab_database_url" "$DIR/studylab_smtp_password"

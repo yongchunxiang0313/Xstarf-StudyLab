@@ -9,6 +9,7 @@ import {
   ClipboardCheck,
   ChartNoAxesCombined,
   Settings,
+  UserRound,
   PanelLeftClose,
   PanelLeftOpen,
   Menu,
@@ -19,6 +20,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PUBLIC_PATHS } from "./public-paths";
 import { useLab } from "./store";
 const items = [
   { name: "Overview", path: "/", icon: LayoutDashboard },
@@ -28,6 +30,7 @@ const items = [
   { name: "Study Mode", path: "/study", icon: Brain },
   { name: "Quiz Mode", path: "/quiz", icon: ClipboardCheck },
   { name: "Analytics", path: "/analytics", icon: ChartNoAxesCombined },
+  { name: "Account", path: "/account", icon: UserRound },
   { name: "Settings", path: "/settings", icon: Settings },
 ] as const;
 export function LabShell({ children }: { children: ReactNode }) {
@@ -36,6 +39,7 @@ export function LabShell({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (state) => state.location.pathname });
   const current = items.find((i) => i.path === path)?.name ?? "Workspace";
   const { data, saved, ready, user } = useLab();
+  if (PUBLIC_PATHS.includes(path)) return <>{children}</>;
   const initials = (user.displayName || user.email).slice(0, 2).toUpperCase() || "XS";
   return (
     <div className={`app-shell ${collapsed ? "sidebar-collapsed" : ""}`}>
@@ -63,8 +67,8 @@ export function LabShell({ children }: { children: ReactNode }) {
         </Button>
         <div className="sidebar-label">WORKSPACE</div>
         <nav className="sidebar-nav">
-          {items.map((item, index) => (
-            <div key={item.path} className={index === 7 ? "settings-nav" : ""}>
+          {items.map((item) => (
+            <div key={item.path} className={item.path === "/account" ? "settings-nav" : ""}>
               <Button
                 variant={path === item.path ? "navActive" : "nav"}
                 asChild
@@ -106,7 +110,9 @@ export function LabShell({ children }: { children: ReactNode }) {
             <span>Collapse sidebar</span>
           </Button>
           <div className="sidebar-footer">
-            <span className="avatar">{initials}</span>
+            <Link to="/account" className="avatar" title="Account">
+              {initials}
+            </Link>
             <div>
               <strong>{user.displayName || "Personal workspace"}</strong>
               <small>{user.email}</small>

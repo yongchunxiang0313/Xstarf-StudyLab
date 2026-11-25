@@ -1726,6 +1726,60 @@
 .auth-note {
   margin: 20px 0 0;
 }
+.auth-text-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--primary);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.auth-consent {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 12px;
+  line-height: 1.6;
+  margin-bottom: 12px;
+}
+.auth-consent input {
+  margin-top: 3px;
+}
+.legal-copy {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--foreground);
+}
+.legal-copy p,
+.legal-copy ul {
+  margin: 0 0 12px;
+}
+.legal-copy li {
+  margin-left: 18px;
+}
+.account-list {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  max-width: 640px;
+}
+.account-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.account-list strong {
+  display: block;
+  font-size: 13px;
+}
+.account-list small {
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
 .material-status-failed {
   color: var(--destructive);
 }

@@ -1,5 +1,16 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@tanstack/react-router", () => ({
+  useRouterState: (options?: {
+    select?: (state: { location: { pathname: string } }) => unknown;
+  }) =>
+    options?.select
+      ? options.select({ location: { pathname: "/" } })
+      : { location: { pathname: "/" } },
+  Link: ({ children }: { children?: unknown }) => children,
+}));
+
 import { LabProvider, useLab } from "./store";
 import { STORAGE_KEY, demoData, emptyData } from "./model";
 

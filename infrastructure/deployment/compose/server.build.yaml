@@ -10,7 +10,7 @@ services:
       additional_contexts:
         wheels: ../../../var/wheels
       args:
-        VERSION: ${STUDYLAB_VERSION:-0.2.0}
+        VERSION: ${STUDYLAB_VERSION:-0.3.0}
         REVISION: ${STUDYLAB_REVISION:-unknown}
         CREATED: ${STUDYLAB_CREATED:-}
 
@@ -22,6 +22,6 @@ services:
         toolcache: ../../../var/cache/toolcache
       args:
         NGINX_CONF: server.conf
-        VERSION: ${STUDYLAB_VERSION:-0.2.0}
+        VERSION: ${STUDYLAB_VERSION:-0.3.0}
         REVISION: ${STUDYLAB_REVISION:-unknown}
         CREATED: ${STUDYLAB_CREATED:-}

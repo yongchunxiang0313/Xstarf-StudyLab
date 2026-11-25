@@ -1,3 +1,4 @@
+import re
 import shutil
 from collections.abc import Iterator
 from pathlib import Path
@@ -12,7 +13,10 @@ from api.deps import get_storage
 from api.main import create_app
 from infrastructure.config import get_settings
 from infrastructure.database.base import Base
-from infrastructure.database.session import get_engine, get_sessionmaker
+from infrastructure.database.session import get_engine, get_sessionmaker, session_scope
+from infrastructure.email import OutgoingEmail
+from infrastructure.email.capture import MemoryProvider
+from services import identity, mail
 from services.documents import jobs
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,7 +34,9 @@ def migrated_database() -> None:
 
 @pytest.fixture(autouse=True)
 def clean_state() -> Iterator[None]:
+    MemoryProvider.reset()
     yield
+    MemoryProvider.reset()
     tables = ", ".join(f'"{t.name}"' for t in Base.metadata.sorted_tables)
     with get_engine().begin() as conn:
         conn.execute(text(f"TRUNCATE {tables} CASCADE"))
@@ -72,13 +78,16 @@ class User:
 
 @pytest.fixture
 def make_user(app) -> Iterator:  # type: ignore[no-untyped-def]
+    """A verified account, signed in through the API."""
     clients: list[TestClient] = []
 
     def factory(email: str = "alice@example.com") -> User:
+        with session_scope() as db:
+            identity.create_user(db, email, PASSWORD, email.split("@")[0].title(), email.split("@")[0])
         client = TestClient(app)
         clients.append(client)
-        response = client.post("/api/v1/auth/register", json={"email": email, "password": PASSWORD})
-        assert response.status_code == 201, response.text
+        response = client.post("/api/v1/auth/login", json={"identifier": email, "password": PASSWORD})
+        assert response.status_code == 200, response.text
         return User(client, email, response.json()["csrfToken"])
 
     yield factory
@@ -94,6 +103,22 @@ def alice(make_user) -> User:  # type: ignore[no-untyped-def]
 @pytest.fixture
 def bob(make_user) -> User:  # type: ignore[no-untyped-def]
     return make_user("bob@example.com")
+
+
+def deliver_mail() -> list[OutgoingEmail]:
+    """Runs the mailer until the outbox is empty; returns every message delivered so far."""
+    provider = MemoryProvider(get_settings())
+    while mail.deliver_next(get_sessionmaker(), provider, get_settings()):
+        pass
+    return list(MemoryProvider.sent)
+
+
+def last_token(to: str, path: str) -> str:
+    """Token from the most recent delivered message to ``to`` that links to ``path``."""
+    for message in reversed(deliver_mail()):
+        if message.to == to and (match := re.search(rf"{re.escape(path)}#token=([A-Za-z0-9_-]+)", message.text)):
+            return match.group(1)
+    raise AssertionError(f"no {path} link sent to {to}")
 
 
 @pytest.fixture

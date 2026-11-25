@@ -25,7 +25,7 @@ mkdir -p "$PARENT"
 mkdir "$OUT"
 
 restart=()
-for svc in api worker; do running "$svc" && restart+=("$svc"); done
+for svc in api worker mailer; do running "$svc" && restart+=("$svc"); done
 resume() {
   if [ "${#restart[@]}" -gt 0 ]; then
     log "restarting ${restart[*]}"

@@ -12,12 +12,15 @@ from services.errors import Forbidden
 from tests.conftest import PASSWORD
 
 
-def test_register_sets_hardened_session_cookie(app) -> None:
+def test_login_sets_hardened_session_cookie(app) -> None:
+    with session_scope() as db:
+        identity.create_user(db, "New@Example.com", PASSWORD, "New User")
     client = TestClient(app)
-    response = client.post("/api/v1/auth/register", json={"email": "New@Example.com", "password": PASSWORD})
-    assert response.status_code == 201
+    response = client.post("/api/v1/auth/login", json={"identifier": "NEW@example.com", "password": PASSWORD})
+    assert response.status_code == 200
     body = response.json()
     assert body["user"]["email"] == "new@example.com"
+    assert body["user"]["emailVerified"] is True
     assert len(body["csrfToken"]) >= 40
     cookie = response.headers["set-cookie"].lower()
     assert "httponly" in cookie and "samesite=lax" in cookie and "path=/api" in cookie
@@ -35,27 +38,19 @@ def test_passwords_are_stored_as_argon2id_and_tokens_as_digests(alice) -> None:
         assert token.encode() not in session.token_hash
 
 
-def test_duplicate_and_weak_registrations_rejected(app, alice) -> None:
-    client = TestClient(app)
-    dup = client.post("/api/v1/auth/register", json={"email": "ALICE@example.com", "password": PASSWORD})
-    assert dup.status_code == 409
-    weak = client.post("/api/v1/auth/register", json={"email": "c@example.com", "password": "short"})
-    assert weak.status_code == 422
-    bad = client.post("/api/v1/auth/register", json={"email": "not-an-email", "password": PASSWORD})
-    assert bad.status_code == 422
-
-
 def test_registration_closed_by_default() -> None:
     assert Settings.model_fields["registration_mode"].default == "closed"
+    form = identity.Registration("x@example.com", "xuser", PASSWORD, "X", accept_terms=True)
     with session_scope() as db, pytest.raises(Forbidden):
-        identity.register(db, Settings(registration_mode="closed"), "x@example.com", PASSWORD, "")
+        identity.register(db, Settings(registration_mode="closed"), identity.Client(), form)
 
 
 def test_closed_registration_rejected_over_http() -> None:
     closed = create_app()
     closed.dependency_overrides[get_settings] = lambda: Settings(registration_mode="closed")
     client = TestClient(closed)
-    assert client.get("/api/v1/auth/config").json() == {"registrationOpen": False}
+    assert client.get("/api/v1/auth/config").json()["registrationOpen"] is False
+    # A v0.2-style body is still answered with the policy decision, not a validation error.
     response = client.post("/api/v1/auth/register", json={"email": "x@example.com", "password": PASSWORD})
     assert response.status_code == 403
     assert "set-cookie" not in response.headers

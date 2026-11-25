@@ -39,8 +39,9 @@ WORKDIR /app
 COPY alembic.ini ./
 COPY api ./api
 COPY services ./services
-COPY infrastructure/__init__.py infrastructure/config.py infrastructure/worker.py ./infrastructure/
+COPY infrastructure/__init__.py infrastructure/config.py infrastructure/worker.py infrastructure/mailer.py ./infrastructure/
 COPY infrastructure/database ./infrastructure/database
+COPY infrastructure/email ./infrastructure/email
 COPY infrastructure/storage ./infrastructure/storage
 USER studylab
 EXPOSE 8000

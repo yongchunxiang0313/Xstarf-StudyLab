@@ -19,7 +19,9 @@ import {
   type User,
 } from "./api";
 import { emptyData, removeCourse, type Candidate, type LabData, type Material } from "./model";
+import { useRouterState } from "@tanstack/react-router";
 import { AuthScreen, ServerUnavailable } from "./auth";
+import { PUBLIC_PATHS } from "./public-paths";
 
 type Status = "loading" | "signed-out" | "unavailable" | "ready";
 
@@ -163,6 +165,16 @@ function useActions(
       },
       changePassword: (current: string, next: string) =>
         run(() => api.changePassword(current, next).then(() => true)),
+      updateProfile: (profile: { displayName: string; username: string; phone: string }) =>
+        run(() => api.updateProfile(profile)),
+      changeEmail: (email: string, password: string) =>
+        run(() => api.changeEmail(email, password).then(() => true)),
+      revokeOtherSessions: () => run(() => api.revokeOtherSessions()),
+      deleteAccount: async (password: string, confirmation: string) => {
+        const ok = await run(() => api.deleteAccount(password, confirmation).then(() => true));
+        if (ok) onSignedOut();
+        return ok;
+      },
     };
   }, [setData, setSaved, onSignedOut]);
 }
@@ -174,7 +186,18 @@ type Store = {
   saved: boolean;
   user: User;
   actions: Actions;
+  setUser: (user: User) => void;
   signOut: () => Promise<void>;
+};
+
+const EMPTY_USER: User = {
+  email: "",
+  username: null,
+  displayName: "",
+  phone: null,
+  emailVerified: false,
+  createdAt: null,
+  passwordChangedAt: null,
 };
 const Context = createContext<Store | null>(null);
 
@@ -244,24 +267,22 @@ export function LabProvider({ children }: { children: ReactNode }) {
     }
     signedOut();
   }, [signedOut]);
+  const path = useRouterState({ select: (state) => state.location.pathname });
+  const isPublic = PUBLIC_PATHS.includes(path);
+  const value: Store = {
+    data,
+    ready: status === "ready",
+    saved,
+    user: user ?? EMPTY_USER,
+    actions,
+    setUser,
+    signOut,
+  };
 
-  if (status === "signed-out") return <AuthScreen onSignedIn={() => void load()} />;
-  if (status === "unavailable")
+  if (!isPublic && status === "signed-out") return <AuthScreen onSignedIn={() => void load()} />;
+  if (!isPublic && status === "unavailable")
     return <ServerUnavailable message={problem} onRetry={() => void load()} />;
-  return (
-    <Context.Provider
-      value={{
-        data,
-        ready: status === "ready",
-        saved,
-        user: user ?? { email: "", displayName: "" },
-        actions,
-        signOut,
-      }}
-    >
-      {children}
-    </Context.Provider>
-  );
+  return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
 export function useLab() {

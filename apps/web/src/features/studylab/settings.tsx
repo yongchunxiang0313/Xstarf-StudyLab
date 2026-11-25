@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { useLab } from "./store";
 import { api, type ImportResult } from "./api";
 import { BACKUP_KEY, STORAGE_KEY, parseBackup, type LabData } from "./model";
+import { Link } from "@tanstack/react-router";
 import { PageHeading, Confirm, Modal, Field } from "./shared";
 
 type Confirmation = { title: string; description: string; label: string; run: () => void };
@@ -96,7 +97,11 @@ export function SettingsPage() {
       <section className="settings-section">
         <div>
           <h2>Account</h2>
-          <p>Signed in as {user.email}.</p>
+          <p>
+            Signed in as {user.email}
+            {user.username ? ` (${user.username})` : ""}. Profile, sessions, and account deletion
+            are on the <Link to="/account">Account</Link> page.
+          </p>
         </div>
         <div className="settings-actions">
           <Button variant="outline" onClick={() => setPassword({ current: "", next: "" })}>

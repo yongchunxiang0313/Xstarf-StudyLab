@@ -36,6 +36,9 @@ services:
       STUDYLAB_STORAGE_ROOT: /tmp/storage
       STUDYLAB_REGISTRATION_MODE: open
       STUDYLAB_SESSION_COOKIE_SECURE: "false"
+      STUDYLAB_EMAIL_PROVIDER: memory
+      STUDYLAB_PUBLIC_URL: http://testserver
+      STUDYLAB_EMAIL_FROM: "Xstarf StudyLab <no-reply@studylab.test>"
     tmpfs:
       - /tmp
     networks: [test]

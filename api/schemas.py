@@ -14,19 +14,60 @@ class Body(BaseModel):
 
 
 class RegisterIn(Body):
+    """Fields are validated by the service, after the registration policy is checked."""
+
     email: str = Field(max_length=320)
+    username: str = Field(default="", max_length=30)
     password: str = Field(max_length=256)
     display_name: str = Field(default="", max_length=100)
+    phone: str | None = Field(default=None, max_length=30)
+    accept_terms: bool = False
 
 
 class LoginIn(Body):
-    email: str = Field(max_length=320)
+    """``identifier`` is an email address or username. ``email`` is the v0.2 field name."""
+
+    identifier: str | None = Field(default=None, max_length=320)
+    email: str | None = Field(default=None, max_length=320)
     password: str = Field(max_length=256)
 
 
 class PasswordChangeIn(Body):
     current_password: str = Field(max_length=256)
     new_password: str = Field(max_length=256)
+
+
+class TokenIn(Body):
+    token: str = Field(max_length=128)
+
+
+class EmailIn(Body):
+    email: str = Field(max_length=320)
+
+
+class PasswordResetRequestIn(Body):
+    identifier: str = Field(max_length=320)
+
+
+class PasswordResetConfirmIn(Body):
+    token: str = Field(max_length=128)
+    new_password: str = Field(max_length=256)
+
+
+class ProfileIn(Body):
+    display_name: str = Field(max_length=100)
+    username: str = Field(max_length=30)
+    phone: str | None = Field(default=None, max_length=30)
+
+
+class EmailChangeIn(Body):
+    new_email: str = Field(max_length=320)
+    password: str = Field(max_length=256)
+
+
+class AccountDeleteIn(Body):
+    password: str = Field(max_length=256)
+    confirmation: str = Field(max_length=20)
 
 
 class CourseIn(Body):

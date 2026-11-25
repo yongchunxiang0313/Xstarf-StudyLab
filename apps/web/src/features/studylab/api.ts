@@ -1,7 +1,46 @@
 import type { Candidate, Course, Flashcard, LabData, Material, Quiz, Review } from "./model";
 
-export type User = { email: string; displayName: string };
+export type User = {
+  email: string;
+  username: string | null;
+  displayName: string;
+  phone: string | null;
+  emailVerified: boolean;
+  createdAt: string | null;
+  passwordChangedAt: string | null;
+};
 export type Session = { user: User; csrfToken: string };
+export type AuthConfig = {
+  registrationOpen: boolean;
+  emailEnabled: boolean;
+  termsVersion: string;
+  privacyVersion: string;
+  minPasswordLength: number;
+};
+export type Registration = {
+  displayName: string;
+  username: string;
+  email: string;
+  phone: string;
+  password: string;
+  acceptTerms: boolean;
+};
+export type Profile = { displayName: string; username: string; phone: string };
+export type AccountSession = {
+  id: string;
+  current: boolean;
+  createdAt: string;
+  lastSeenAt: string;
+  expiresAt: string;
+  userAgent: string;
+  ipAddress: string;
+};
+export type SecurityEvent = {
+  kind: string;
+  createdAt: string;
+  ipAddress: string;
+  userAgent: string;
+};
 export type Chunk = { id: string; ordinal: number; locator: string; text: string };
 export type ImportCounts = Record<
   "courses" | "materials" | "cards" | "reviews" | "quizzes",
@@ -95,14 +134,35 @@ const put = <T>(path: string, body: unknown) => request<T>("PUT", path, body);
 const del = (path: string) => request<void>("DELETE", path);
 
 export const api = {
-  authConfig: () => get<{ registrationOpen: boolean }>("/v1/auth/config"),
+  authConfig: () => get<AuthConfig>("/v1/auth/config"),
   me: () => get<Session>("/v1/auth/me"),
-  login: (email: string, password: string) => post<Session>("/v1/auth/login", { email, password }),
-  register: (email: string, password: string, displayName: string) =>
-    post<Session>("/v1/auth/register", { email, password, displayName }),
+  login: (identifier: string, password: string) =>
+    post<Session>("/v1/auth/login", { identifier, password }),
+  register: (form: Registration) =>
+    post<{ status: string }>("/v1/auth/register", { ...form, phone: form.phone || null }),
+  verifyEmail: (token: string) => post<void>("/v1/auth/verify-email", { token }),
+  resendVerification: (email: string) =>
+    post<{ status: string }>("/v1/auth/resend-verification", { email }),
+  requestPasswordReset: (identifier: string) =>
+    post<{ status: string }>("/v1/auth/password-reset", { identifier }),
+  resetPassword: (token: string, newPassword: string) =>
+    post<void>("/v1/auth/password-reset/confirm", { token, newPassword }),
+  confirmEmailChange: (token: string) => post<void>("/v1/auth/email-change/confirm", { token }),
   logout: () => post<void>("/v1/auth/logout"),
   changePassword: (currentPassword: string, newPassword: string) =>
     post<void>("/v1/auth/password", { currentPassword, newPassword }),
+
+  updateProfile: (profile: Profile) =>
+    put<User>("/v1/account/profile", { ...profile, phone: profile.phone || null }),
+  changeEmail: (newEmail: string, password: string) =>
+    post<{ status: string }>("/v1/account/email", { newEmail, password }),
+  sessions: () => get<AccountSession[]>("/v1/account/sessions"),
+  revokeSession: (id: string) => del(`/v1/account/sessions/${id}`),
+  revokeOtherSessions: () => post<{ revoked: number }>("/v1/account/sessions/revoke-others"),
+  securityEvents: () => get<SecurityEvent[]>("/v1/account/events"),
+  accountExportUrl: "/api/v1/account/export",
+  deleteAccount: (password: string, confirmation: string) =>
+    post<void>("/v1/account/delete", { password, confirmation }),
 
   workspace: () => get<LabData>("/v1/workspace"),
   resetWorkspace: () => post<void>("/v1/workspace/reset", { confirm: true }),
