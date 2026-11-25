@@ -3,6 +3,7 @@ import Papa from "papaparse";
 
 export const STORAGE_KEY = "xstarf-studylab-v1";
 export const BACKUP_KEY = "xstarf-studylab-backup-v1";
+export const UNREADABLE_KEY = "xstarf-studylab-v1-unreadable";
 const CourseSchema = z.object({
   id: z.string(),
   name: z.string().min(1),

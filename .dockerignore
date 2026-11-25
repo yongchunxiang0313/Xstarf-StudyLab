@@ -1,0 +1,16 @@
+**/node_modules
+**/dist
+**/.output
+**/.tanstack
+**/.wrangler
+**/__pycache__
+**/.pytest_cache
+**/.venv
+.git
+.scratch
+releases
+var
+*.log
+.env
+.env.*
+!.env.example

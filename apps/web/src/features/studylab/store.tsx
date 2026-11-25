@@ -8,7 +8,14 @@ import {
   type SetStateAction,
 } from "react";
 import { toast } from "sonner";
-import { STORAGE_KEY, demoData, emptyData, parseBackup, type LabData } from "./model";
+import {
+  STORAGE_KEY,
+  UNREADABLE_KEY,
+  demoData,
+  emptyData,
+  parseBackup,
+  type LabData,
+} from "./model";
 
 type Store = {
   data: LabData;
@@ -23,12 +30,20 @@ export function LabProvider({ children }: { children: ReactNode }) {
   const [saved, setSaved] = useState(true);
   const [dirty, setDirty] = useState(false);
   useEffect(() => {
+    let raw: string | null = null;
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      raw = localStorage.getItem(STORAGE_KEY);
       setData(raw ? parseBackup(raw) : demoData());
       if (!raw) setDirty(true);
     } catch {
       setSaved(false);
+      // Later edits rewrite STORAGE_KEY, so keep the unreadable original under a separate key.
+      try {
+        if (raw !== null && localStorage.getItem(UNREADABLE_KEY) === null)
+          localStorage.setItem(UNREADABLE_KEY, raw);
+      } catch {
+        // Storage itself is unavailable; nothing further can be preserved.
+      }
       toast.error(
         "Saved data could not be read. It has not been overwritten; restore a backup in Settings.",
       );
