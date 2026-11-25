@@ -1,6 +1,6 @@
-.scratch/
-var/
-releases/
+/.scratch/
+/var/
+/releases/
 .env
 __pycache__/
 .pytest_cache/
