@@ -104,9 +104,16 @@ export function ResetPasswordPage() {
       title={state === "done" ? "Password updated." : "Choose a new password."}
     >
       {token === "" && (
-        <p className="auth-error" role="alert">
-          This reset link is missing its token. Request a new one from the sign-in page.
-        </p>
+        <>
+          <p className="auth-error" role="alert">
+            This reset link is missing its token. Request a new one from the sign-in page.
+          </p>
+          <div className="form-actions">
+            <Button asChild>
+              <Link to="/">Sign in</Link>
+            </Button>
+          </div>
+        </>
       )}
       {state === "done" ? (
         <p>

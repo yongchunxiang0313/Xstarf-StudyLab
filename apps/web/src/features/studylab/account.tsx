@@ -15,6 +15,7 @@ const EVENT_LABELS: Record<string, string> = {
   login_blocked_unverified: "Sign-in blocked until email is verified",
   password_changed: "Password changed",
   password_reset_completed: "Password reset",
+  password_set_by_operator: "Password set by an administrator",
   password_check_failed: "Incorrect password entered",
   profile_updated: "Profile updated",
   email_change_requested: "Email change requested",

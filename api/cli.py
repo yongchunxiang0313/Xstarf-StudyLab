@@ -2,6 +2,8 @@
 
     python -m api.cli create-user EMAIL [--name NAME] [--username NAME]
                                        (verified account; password read from STDIN or prompt)
+    python -m api.cli set-password EMAIL    (existing account; password read from STDIN or prompt;
+                                       never printed; signs every session out)
     python -m api.cli disable-user EMAIL    (blocks sign-in and ends all sessions)
     python -m api.cli enable-user EMAIL
     python -m api.cli send-test-email TO    (delivers one message synchronously; prints the result)
@@ -109,6 +111,7 @@ def main(argv: list[str] | None = None) -> int:
     create.add_argument("email")
     create.add_argument("--name", default="")
     create.add_argument("--username", default=None)
+    sub.add_parser("set-password").add_argument("email")
     for name in ("disable-user", "enable-user"):
         sub.add_parser(name).add_argument("email")
     sub.add_parser("send-test-email").add_argument("to")
@@ -126,6 +129,9 @@ def main(argv: list[str] | None = None) -> int:
             if args.command == "create-user":
                 user = identity.create_user(db, args.email, _password(), args.name, args.username)
                 print(f"Created {user.email}")
+            elif args.command == "set-password":
+                user = identity.set_password_by_operator(db, get_settings(), args.email, _password())
+                print(f"Updated password for {user.email}. Every session was signed out.")
             else:
                 email = identity.normalize_email(args.email)
                 user = db.scalar(select(User).where(User.email == email))

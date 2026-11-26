@@ -20,7 +20,10 @@ per-user foreign keys are unchanged.
 | Delete account | Signed-in user | Password plus typing `DELETE`. Removes the account, its rows, and its files. |
 
 Operator commands (`python -m api.cli` in the API container): `create-user` (verified immediately,
-optional `--username`), `disable-user`, `enable-user`, `send-test-email`.
+optional `--username`), `set-password` (existing account; password from the prompt or stdin,
+never printed; signs every session out), `disable-user`, `enable-user`, `send-test-email`.
+`set-password` is the recovery path when a reset email cannot be delivered. The procedure is
+in `operations.md`. It does not reveal the previous password.
 
 Accounts that already existed at upgrade are marked verified, so they keep signing in by email.
 

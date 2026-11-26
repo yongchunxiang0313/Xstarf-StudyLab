@@ -147,6 +147,23 @@ def test_cli_create_and_disable_user(app, monkeypatch, capsys) -> None:
     assert again.status_code == 401
 
 
+def test_cli_set_password_replaces_credentials_without_printing_them(app, alice, monkeypatch, capsys) -> None:
+    import io
+
+    replacement = "operator-set-passphrase"
+    monkeypatch.setattr("sys.stdin", io.StringIO(replacement + "\n"))
+    assert cli.main(["set-password", alice.email]) == 0
+    captured = capsys.readouterr()
+    assert alice.email in captured.out
+    assert replacement not in captured.out
+    assert replacement not in captured.err
+    assert "argon2" not in captured.out.lower()
+    client = TestClient(app)
+    assert client.post("/api/v1/auth/login", json={"email": alice.email, "password": PASSWORD}).status_code == 401
+    assert client.post("/api/v1/auth/login", json={"email": alice.email, "password": replacement}).status_code == 200
+    assert alice.get("/api/v1/auth/me").status_code == 401
+
+
 def test_api_responses_not_cached_and_docs_hidden(alice, app) -> None:
     response = alice.get("/api/v1/courses")
     assert response.headers["cache-control"] == "no-store"

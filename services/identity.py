@@ -46,7 +46,7 @@ from infrastructure.database.models import (
 )
 from services import audit, mail, notifications
 from services.audit import Client
-from services.errors import Conflict, Forbidden, InvalidInput, RateLimited, Unauthorized
+from services.errors import Conflict, Forbidden, InvalidInput, NotFound, RateLimited, Unauthorized
 
 _hasher = PasswordHasher()
 _DUMMY_HASH = _hasher.hash(secrets.token_urlsafe(16))
@@ -311,6 +311,26 @@ def create_user(
     db.add(user)
     db.flush()
     audit.record(db, "account_created_by_operator", Client(), user_id=user.id)
+    return user
+
+
+def set_password_by_operator(db: Session, settings: Settings, email: str, password: str) -> User:
+    """Replaces the password of an existing account when a reset email cannot be delivered.
+
+    The password is stored as an Argon2id hash and is not returned. Every session is signed out.
+    A password-changed notice is queued only when email delivery is already configured; the
+    notice does not contain the new password.
+    """
+    user = _user_by_email(db, normalize_email(email))
+    if user is None:
+        raise NotFound("No such user.")
+    check_password_policy(password, user.email, user.username)
+    _set_password(db, user, password)
+    db.execute(delete(UserSession).where(UserSession.user_id == user.id))
+    db.execute(delete(AccountToken).where(AccountToken.user_id == user.id, AccountToken.purpose == "reset_password"))
+    audit.record(db, "password_set_by_operator", Client(user_agent="api.cli"), user_id=user.id)
+    if settings.email_enabled:
+        mail.enqueue(db, settings, user.email, notifications.password_changed(settings, user.display_name), user.id)
     return user
 
 

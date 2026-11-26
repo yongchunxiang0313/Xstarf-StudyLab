@@ -17,6 +17,42 @@ recipient is not retried. Each address receives at most 5 messages an hour.
 Messages: verify email, reset password, confirm a new address, and notices for an existing
 account, a password change, an email change, and account deletion.
 
+## What Project 01 configures
+
+StudyLab does not create a mail account, change DNS, or open registration. Project 01 supplies
+these values in the production env file and the secrets directory. Registration stays `closed`
+until the owner asks to open it, and opening it requires `STUDYLAB_EMAIL_PROVIDER=smtp`.
+
+| Setting | Production value |
+| --- | --- |
+| `STUDYLAB_EMAIL_PROVIDER` | `smtp` |
+| `STUDYLAB_SMTP_HOST` | `email-smtp.us-east-1.amazonaws.com` (or the region SES shows) |
+| `STUDYLAB_SMTP_PORT` | `587` |
+| `STUDYLAB_SMTP_SECURITY` | `starttls` |
+| `STUDYLAB_SMTP_USERNAME` | the SES SMTP user name, not an ordinary access key |
+| `STUDYLAB_EMAIL_FROM` | an address on the verified domain, for example `Xstarf StudyLab <no-reply@study.xstarf.ai>` |
+| `STUDYLAB_PUBLIC_URL` | `https://study.xstarf.ai` |
+| `STUDYLAB_REGISTRATION_MODE` | `closed` until the owner opens it |
+| Secret file `studylab_smtp_password` | the SES SMTP password, mode 600, not in Git |
+
+`init-secrets.sh` creates `studylab_smtp_password` with the contents `not-configured` so Compose
+can mount it. Replace that contents before setting the provider to `smtp`. The mailer is the
+only container that needs outbound TCP 587. `smtp_security=none`, `file`, and `memory` are
+rejected when `STUDYLAB_ENVIRONMENT=production`.
+
+Local verification uses the capture provider, which production refuses:
+
+| Setting | Local value |
+| --- | --- |
+| `STUDYLAB_ENVIRONMENT` | `development` |
+| `STUDYLAB_EMAIL_PROVIDER` | `file` |
+| `STUDYLAB_EMAIL_CAPTURE_DIR` | a directory the mailer can write (for example `/tmp/mail-capture`) |
+| `STUDYLAB_PUBLIC_URL` | the local origin, including the port |
+| `STUDYLAB_EMAIL_FROM` | any address containing `@` |
+
+Each message becomes one `.eml` file. The verification and reset links are in those files.
+Do not copy the files or the tokens into logs, tickets, or release notes.
+
 ## Amazon SES (production proposal)
 
 No SES resources are created by this repository. The owner decides the region and creates them.

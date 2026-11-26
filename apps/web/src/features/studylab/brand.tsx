@@ -11,7 +11,10 @@ export const brandAssets = {
 /** Mono White. On a light surface the same file sits on the official black plate. */
 export function BrandMark({ surface }: { surface: "dark" | "light" }) {
   return (
-    <span className={`brand-symbol${surface === "light" ? " brand-symbol-plate" : ""}`} aria-hidden="true">
+    <span
+      className={`brand-symbol${surface === "light" ? " brand-symbol-plate" : ""}`}
+      aria-hidden="true"
+    >
       <img src={brandAssets.mark} alt="" width={40} height={40} />
     </span>
   );

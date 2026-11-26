@@ -63,6 +63,7 @@ function ErrorText({ children }: { children: string }) {
 export function AuthScreen({ onSignedIn }: { onSignedIn: () => void }) {
   const [view, setView] = useState<View>("sign-in");
   const [config, setConfig] = useState<AuthConfig | null>(null);
+  const [configState, setConfigState] = useState<"loading" | "ready" | "error">("loading");
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -70,18 +71,23 @@ export function AuthScreen({ onSignedIn }: { onSignedIn: () => void }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const registrationOpen = config?.registrationOpen === true;
+  const registrationClosed = config !== null && config.registrationOpen === false;
 
   useEffect(() => {
     api
       .authConfig()
-      .then(setConfig)
-      .catch(() => setConfig(null));
+      .then((next) => {
+        setConfig(next);
+        setConfigState("ready");
+      })
+      .catch(() => setConfigState("error"));
   }, []);
 
-  function show(next: View) {
+  function show(next: View, nextNotice = "") {
     setView(next);
     setError("");
-    setNotice("");
+    setNotice(nextNotice);
   }
 
   async function signIn(event: FormEvent) {
@@ -107,6 +113,10 @@ export function AuthScreen({ onSignedIn }: { onSignedIn: () => void }) {
 
   async function register(event: FormEvent) {
     event.preventDefault();
+    if (!registrationOpen) {
+      setError("Registration is closed on this server.");
+      return;
+    }
     if (password !== confirm) {
       setError("The two passwords do not match.");
       return;
@@ -115,10 +125,10 @@ export function AuthScreen({ onSignedIn }: { onSignedIn: () => void }) {
     setError("");
     try {
       await api.register({ ...form, password });
-      setNotice(
+      show(
+        "check-email",
         "If this address can be used, a verification message is on its way. Open the link in it to activate the account, then sign in.",
       );
-      show("check-email");
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "The account could not be created.");
     } finally {
@@ -154,9 +164,6 @@ export function AuthScreen({ onSignedIn }: { onSignedIn: () => void }) {
     }
   }
 
-  const registrationOpen = config?.registrationOpen === true;
-  const registrationClosed = config !== null && config.registrationOpen === false;
-
   if (view === "check-email") {
     return (
       <AuthLayout icon={<MailCheck size={28} />} title="Check your email.">
@@ -177,7 +184,7 @@ export function AuthScreen({ onSignedIn }: { onSignedIn: () => void }) {
               Back to sign in
             </Button>
             <Button type="submit" disabled={busy}>
-              Resend verification email
+              {busy ? "Sending…" : "Resend verification email"}
             </Button>
           </div>
         </form>
@@ -218,11 +225,33 @@ export function AuthScreen({ onSignedIn }: { onSignedIn: () => void }) {
                 Back to sign in
               </Button>
               <Button type="submit" disabled={busy}>
-                Send reset link
+                {busy ? "Sending…" : "Send reset link"}
               </Button>
             </div>
           </form>
         )}
+      </AuthLayout>
+    );
+  }
+
+  if (view === "register" && !registrationOpen) {
+    return (
+      <AuthLayout icon={<UserPlus size={28} />} title="Registration is closed.">
+        <p>
+          {configState === "loading"
+            ? "Checking whether this server is accepting new accounts."
+            : configState === "error"
+              ? "StudyLab could not confirm whether registration is open. Account creation stays disabled until the server answers."
+              : "This StudyLab server is not accepting new accounts. An administrator creates accounts. Existing accounts can still sign in or reset a password."}
+        </p>
+        <div className="form-actions">
+          <Button type="button" variant="ghost" onClick={() => show("sign-in")}>
+            Back to sign in
+          </Button>
+          <Button type="button" variant="ghost" onClick={() => show("forgot")}>
+            Forgot password?
+          </Button>
+        </div>
       </AuthLayout>
     );
   }
@@ -309,7 +338,7 @@ export function AuthScreen({ onSignedIn }: { onSignedIn: () => void }) {
               I already have an account
             </Button>
             <Button type="submit" disabled={busy || !form.acceptTerms}>
-              Create account
+              {busy ? "Creating account…" : "Create account"}
             </Button>
           </div>
         </form>
@@ -348,20 +377,31 @@ export function AuthScreen({ onSignedIn }: { onSignedIn: () => void }) {
             Forgot password?
           </Button>
           <Button type="submit" disabled={busy}>
-            Sign in
+            {busy ? "Signing in…" : "Sign in"}
           </Button>
         </div>
       </form>
-      {registrationOpen ? (
+      <p className="material-hint auth-note">
+        <button type="button" className="auth-text-button" onClick={() => show("register")}>
+          Sign up
+        </button>
+        {" · "}
+        <button
+          type="button"
+          className="auth-text-button"
+          onClick={() =>
+            show(
+              "check-email",
+              "Enter the email address of the account. If it is still waiting for verification, a new link is sent.",
+            )
+          }
+        >
+          Resend verification email
+        </button>
+      </p>
+      {registrationClosed ? (
         <p className="material-hint auth-note">
-          New here?{" "}
-          <button type="button" className="auth-text-button" onClick={() => show("register")}>
-            Create an account
-          </button>
-        </p>
-      ) : registrationClosed ? (
-        <p className="material-hint auth-note">
-          Accounts on this server are created by its administrator.
+          New accounts are not being accepted. Sign up explains why.
         </p>
       ) : null}
     </AuthLayout>

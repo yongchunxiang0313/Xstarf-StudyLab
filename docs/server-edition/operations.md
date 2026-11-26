@@ -17,12 +17,35 @@ Registration is closed. The operator creates every account, including the owner'
 $C exec api python -m api.cli create-user owner@xstarf.ai --name "Owner"   # prompts for the password twice
 printf '%s\n' "$PASSWORD" | $C exec -T api python -m api.cli create-user user@example.com   # non-interactive
 $C exec api python -m api.cli disable-user user@example.com                # blocks sign-in, ends sessions
+$C exec api python -m api.cli set-password user@example.com                # prompts twice; never prints the password
 ```
 
 There are no roles: every account has the same capabilities over its own data. Users change
-their own password in Settings → Change password. The operator resets a forgotten password by
-disabling the account and creating a new one. A new account is empty, so export the old
-account's data first (operator-assisted export is not provided in v0.2).
+their own password in Account. When email delivery is working, a forgotten password is reset
+from **Forgot password?** on the sign-in page. The link is single-use and signs every session
+out.
+
+When real email cannot be delivered, an administrator who already has shell access on the host
+recovers an **existing** account with `set-password`. Identify the account by the email it was
+created with. To see addresses and usernames only:
+
+```sh
+$C exec postgres psql -U studylab -d studylab -c \
+  "select email, username, display_name, is_active from users order by created_at"
+```
+
+Then, on the host, not in a recorded shell history if it can be avoided:
+
+```sh
+$C exec api python -m api.cli set-password user@example.com
+```
+
+The command prompts for the new password twice (or reads one line from stdin). It stores an
+Argon2id hash, signs every session out, and prints the email address only. It does not print
+the password, the hash, or a recovery token. Tell the account holder the new password through
+a channel outside StudyLab. Do not run this against production unless the owner has asked for
+that account to be recovered. Creating a second account does not recover the first account's
+courses.
 
 ## Health
 
