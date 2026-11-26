@@ -16,10 +16,10 @@ import {
   X,
   ArrowUpRight,
   ShieldCheck,
-  GraduationCap,
   ChevronRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BrandMark } from "./brand";
 import { PUBLIC_PATHS } from "./public-paths";
 import { useLab } from "./store";
 const items = [
@@ -46,9 +46,7 @@ export function LabShell({ children }: { children: ReactNode }) {
       {mobile && <div className="mobile-scrim" onClick={() => setMobile(false)} />}
       <aside className={`app-sidebar ${mobile ? "sidebar-mobile-open" : ""}`}>
         <Link to="/" className="brand" onClick={() => setMobile(false)}>
-          <span className="brand-symbol">
-            <GraduationCap size={25} />
-          </span>
+          <BrandMark surface="dark" />
           <span className="brand-type">
             Xstarf
             <span>

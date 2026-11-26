@@ -11,6 +11,7 @@ import {
 import { type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
+import { brandAssets } from "@/features/studylab/brand";
 import { LabProvider } from "@/features/studylab/store";
 import { LabShell } from "@/features/studylab/shell";
 import { Toaster } from "@/components/ui/sonner";
@@ -96,7 +97,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+      { rel: "icon", href: brandAssets.icon, type: "image/svg+xml" },
+      { rel: "apple-touch-icon", href: brandAssets.appleTouchIcon },
+      { rel: "manifest", href: brandAssets.manifest },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {

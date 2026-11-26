@@ -163,12 +163,17 @@
 .brand-symbol {
   width: 40px;
   height: 40px;
-  background: var(--primary);
-  color: var(--primary-foreground);
   display: grid;
-  place-items: center;
-  border-radius: 9px;
   flex: 0 0 auto;
+}
+.brand-symbol img {
+  width: 40px;
+  height: 40px;
+  display: block;
+}
+.brand-symbol-plate {
+  background: #000000;
+  border-radius: 10px;
 }
 .brand-type {
   font: 600 13px var(--font-display);

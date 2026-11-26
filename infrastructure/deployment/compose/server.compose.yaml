@@ -24,7 +24,7 @@ x-logging: &logging
     max-file: "3"
 
 x-backend: &backend
-  image: xstarf-studylab/api:${STUDYLAB_VERSION:-0.3.0}
+  image: xstarf-studylab/api:${STUDYLAB_VERSION:-0.3.1}
   pull_policy: never
   environment: &backend-env
     STUDYLAB_ENVIRONMENT: production
@@ -134,7 +134,7 @@ services:
     networks: [backend, egress]
 
   web:
-    image: xstarf-studylab/web:${STUDYLAB_VERSION:-0.3.0}
+    image: xstarf-studylab/web:${STUDYLAB_VERSION:-0.3.1}
     pull_policy: never
     environment:
       STUDYLAB_TRUSTED_PROXY: ${STUDYLAB_TRUSTED_PROXY:-10.231.53.1}

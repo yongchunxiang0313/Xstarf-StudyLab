@@ -1,15 +1,8 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import {
-  GraduationCap,
-  KeyRound,
-  LogIn,
-  MailCheck,
-  RotateCcw,
-  ServerOff,
-  UserPlus,
-} from "lucide-react";
+import { KeyRound, LogIn, MailCheck, RotateCcw, ServerOff, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BrandMark } from "./brand";
 import { api, ApiError, setCsrfToken, type AuthConfig, type Registration } from "./api";
 import { Field } from "./shared";
 
@@ -27,9 +20,7 @@ const EMPTY: Registration = {
 function Brand() {
   return (
     <div className="brand auth-brand">
-      <span className="brand-symbol">
-        <GraduationCap size={25} />
-      </span>
+      <BrandMark surface="light" />
       <span className="brand-type">
         Xstarf
         <span>
