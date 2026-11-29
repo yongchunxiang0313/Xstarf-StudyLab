@@ -35,9 +35,15 @@ browser ──HTTP──▶ nginx (static files, CSP) ── no server state
 browser ──HTTPS──▶ gateway ──▶ web (nginx: SPA + /api reverse proxy)
                                    └──▶ api (FastAPI/uvicorn) ──▶ PostgreSQL
                                    worker (document extraction) ──▶ private file storage volume
+                                   mailer (transactional email outbox)
 ```
 
-Described in detail in `docs/server-edition/README.md`.
+v0.3 adds accounts, sessions, registration, email verification, and password recovery.
+The mailer sends nothing until an operator configures a provider. Described in
+`docs/server-edition/README.md`.
+
+StudyLab does not import or require any other Xstarf product. Another product may call
+the HTTP API documented here; that integration is optional.
 
 ## Ports (loopback only on the development host)
 

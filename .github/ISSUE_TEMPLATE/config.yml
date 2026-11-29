@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security and conduct reports
+    url: https://github.com/yongchunxiang0313/Xstarf-StudyLab/security/advisories/new
+    about: Report a vulnerability or a conduct concern in private. Do not open a public issue.

@@ -88,7 +88,7 @@ workstation:
 
 ```sh
 rsync -a --chmod=D700,F600 -e ssh \
-  <user>@98.86.134.104:/srv/xstarf-studylab/backups/studylab-xstarf-studylab-server-20261125T030000Z \
+  <user>@<production-host>:/srv/xstarf-studylab/backups/studylab-xstarf-studylab-server-20261125T030000Z \
   ~/StudyLab-backups/
 cd ~/StudyLab-backups/studylab-xstarf-studylab-server-20261125T030000Z && sha256sum -c SHA256SUMS
 ```

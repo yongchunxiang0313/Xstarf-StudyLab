@@ -1,0 +1,25 @@
+name: Documentation
+description: A correction or a gap in the docs
+title: "[Docs] "
+labels: ["documentation"]
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      placeholder: docs/getting-started.md
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong or missing?
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested text
+      description: Keep it consistent with the code. Do not document a feature that is not implemented.
+    validations:
+      required: true

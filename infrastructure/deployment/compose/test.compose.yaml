@@ -46,3 +46,6 @@ services:
 networks:
   test:
     internal: true
+    ipam:
+      config:
+        - subnet: 10.250.32.0/28

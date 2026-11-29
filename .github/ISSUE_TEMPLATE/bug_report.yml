@@ -1,0 +1,47 @@
+name: Bug report
+description: A defect in the current release
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe something the software does that contradicts its documentation.
+        Do not include passwords, tokens, student records, or production data.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Git tag or release, for example 0.3.2
+      placeholder: "0.3.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Edition
+      options:
+        - Local-first
+        - Server edition
+        - Tests or build
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      description: Use example data only.
+    validations:
+      required: true

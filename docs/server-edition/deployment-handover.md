@@ -7,7 +7,7 @@ files on the host. StudyLab performs no AWS, DNS, SSH, or gateway changes.
 | | |
 | --- | --- |
 | Public URL | `https://study.xstarf.ai` |
-| Host | AWS EC2 t3.xlarge (4 vCPU, 16 GiB), Elastic IP `98.86.134.104` |
+| Host | AWS EC2 t3.xlarge (4 vCPU, 16 GiB). The live address is an operator record, not part of this repository. |
 | Gateway upstream | `http://127.0.0.1:18520` (the `web` container) |
 | Release record | `release.json` and `SHA256SUMS` in `releases/v0.2.0/`. Checksums are also in `docs/releases/v0.2.0.md` |
 
@@ -132,7 +132,7 @@ PDFs consumes CPU credits.
 ## 6. Gateway and HTTPS requirements
 
 - Serve `https://study.xstarf.ai` with a valid certificate. Redirect HTTP to HTTPS. HSTS is
-  recommended. DNS: an `A` record for `study.xstarf.ai` pointing to `98.86.134.104` (Project 01).
+  recommended. DNS: an `A` record for `study.xstarf.ai` pointing at the host address held by the operator (Project 01).
 - Proxy **all paths** of the hostname to `http://127.0.0.1:18520`. The SPA and the API share one
   origin; do not route `/api` elsewhere, and do not serve the app under a sub-path.
 - Preserve the `Host` header (`study.xstarf.ai`). CSRF protection compares `Origin` with
