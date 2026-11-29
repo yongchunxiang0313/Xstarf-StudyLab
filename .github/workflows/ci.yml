@@ -36,7 +36,7 @@ jobs:
           set -o pipefail
           make api-test > /tmp/api-test.log 2>&1 || status=$?
           if [ "${status:-0}" -ne 0 ]; then
-            tail -n 20 /tmp/api-test.log | while IFS= read -r line; do
+            grep -E 'ERROR|Error|error:|failed|Could not|Hash|No matching' /tmp/api-test.log | tail -n 30 | while IFS= read -r line; do
               echo "::error title=API tests::$line"
             done
             exit "$status"
