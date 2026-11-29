@@ -31,7 +31,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: make api-test
+      - name: API tests
+        run: |
+          set -o pipefail
+          make api-test > /tmp/api-test.log 2>&1 || status=$?
+          if [ "${status:-0}" -ne 0 ]; then
+            tail -n 80 /tmp/api-test.log >> "$GITHUB_STEP_SUMMARY"
+            exit "$status"
+          fi
 
   supply:
     name: Dependency lock and source scan

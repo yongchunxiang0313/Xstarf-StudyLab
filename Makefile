@@ -30,7 +30,7 @@ release-local-first:
 
 api-test:
 	mkdir -p var/wheels
-	docker compose -f $(TEST_COMPOSE) run --rm --build tests
+	STUDYLAB_WHEELS_DIR="$(CURDIR)/var/wheels" docker compose -f $(TEST_COMPOSE) run --rm --build tests
 	docker compose -f $(TEST_COMPOSE) down
 
 server-secrets:

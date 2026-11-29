@@ -24,10 +24,10 @@ services:
       context: ../../..
       dockerfile: infrastructure/deployment/api/Dockerfile
       target: test
-      # var/wheels is optional and is not part of the source tree. make api-test
-      # creates it. An empty directory installs the locked packages from PyPI.
+      # An absolute path avoids Compose resolving this relative path from the
+      # working directory on some versions. An empty directory installs from PyPI.
       additional_contexts:
-        wheels: ../../../var/wheels
+        wheels: ${STUDYLAB_WHEELS_DIR:-../../../var/wheels}
     image: xstarf-studylab/api-test:dev
     depends_on:
       postgres:
