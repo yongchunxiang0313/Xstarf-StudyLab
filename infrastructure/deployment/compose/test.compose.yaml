@@ -24,10 +24,6 @@ services:
       context: ../../..
       dockerfile: infrastructure/deployment/api/Dockerfile
       target: test
-      # An absolute path avoids Compose resolving this relative path from the
-      # working directory on some versions. An empty directory installs from PyPI.
-      additional_contexts:
-        wheels: ${STUDYLAB_WHEELS_DIR:-../../../var/wheels}
     image: xstarf-studylab/api-test:dev
     depends_on:
       postgres:
