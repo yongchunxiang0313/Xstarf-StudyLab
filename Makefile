@@ -29,6 +29,7 @@ release-local-first:
 	infrastructure/release/build-local-first.sh v0.1.0-local-first
 
 api-test:
+	mkdir -p var/wheels
 	docker compose -f $(TEST_COMPOSE) run --rm --build tests
 	docker compose -f $(TEST_COMPOSE) down
 

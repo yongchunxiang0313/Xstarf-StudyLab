@@ -24,6 +24,8 @@ services:
       context: ../../..
       dockerfile: infrastructure/deployment/api/Dockerfile
       target: test
+      # var/wheels is optional and is not part of the source tree. make api-test
+      # creates it. An empty directory installs the locked packages from PyPI.
       additional_contexts:
         wheels: ../../../var/wheels
     image: xstarf-studylab/api-test:dev
