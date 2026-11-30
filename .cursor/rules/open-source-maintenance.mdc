@@ -1,0 +1,12 @@
+---
+description: License, governance, history, and production boundaries
+alwaysApply: true
+---
+
+# Open-source maintenance
+
+- Keep Apache-2.0, `CONTRIBUTING.md`, `GOVERNANCE.md`, `SECURITY.md`, and `FINANCIAL_TRANSPARENCY.md` aligned with the code.
+- Describe StudyLab as a public-benefit, community-driven project. Do not claim a registered nonprofit, charity, or tax exemption. Leave donations, payments, and fundraising inactive.
+- When CI on public `main` fails, fix the smallest cause, run the relevant tests, and push only that correction. When CI is green, leave the product implementation unchanged.
+- Do not force-push, rewrite published history, move tags, or edit an existing GitHub Release.
+- Do not change other Xstarf repositories, production deployments, AWS, DNS, or `https://study.xstarf.ai`.

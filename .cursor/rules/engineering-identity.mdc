@@ -1,0 +1,12 @@
+---
+description: Repository Git author identity and commit attribution
+alwaysApply: true
+---
+
+# Engineering identity
+
+- Set commits with the repository-local author **Xstarf Engineering** and `298661136+yongchunxiang0313@users.noreply.github.com`.
+- Leave the global Git config and the GitHub account `yongchunxiang0313` unchanged. That account remains the repository owner.
+- Do not add `Co-authored-by: Cursor <cursoragent@cursor.com>` or a "Made with Cursor" trailer. Cursor Commit Attribution stays off.
+- Describe human and tool work accurately. Keep the Apache-2.0 copyright and NOTICE lines.
+- Do not rewrite existing commits to change their authors.

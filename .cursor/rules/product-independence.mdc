@@ -1,0 +1,11 @@
+---
+description: StudyLab stays an independent product with optional integrations
+alwaysApply: true
+---
+
+# Product independence
+
+- Treat Xstarf StudyLab as its own open-source automation platform: repository, architecture, frontend, backend, database, docs, tests, versions, and releases.
+- Keep AIOS and other Xstarf products as optional integrations. A deterministic install, test, and release must succeed without them.
+- Do not merge this repository with another Xstarf product or add a mandatory cross-product dependency.
+- Preserve the existing application architecture in `apps/web/AGENTS.md`.
